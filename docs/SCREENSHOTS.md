@@ -33,6 +33,23 @@ UAF_SCREENSHOT_DIR="$PWD/dev-screenshots" \
 Writes `dev-screenshots/editor-levels.png` at 1200×800. The test also renders without the env var,
 so a binding or layout failure is caught on a normal run; the file is only the review artefact.
 
+## First pass (2026-11-23)
+
+Player captures covered `DefaultDesign`, `SomethingWild`, `Case` and
+`Ambassador's_Letter`. `DefaultDesign` is the empty template — zero characters and no
+`Resources/` — so its blank frame is expected, not a render failure. `SomethingWild` shows a
+corridor and a treasure screen; `Case` shows a door view and a story event.
+
+Two designs, `Case` and `Ambassador's_Letter`, have no `border_Viewport.png` in their own
+`Resources/` even though their `config.txt` names it. Their frames are therefore only the page
+chrome the design itself supplies. Whether the reference falls back to a shared install asset is
+still unchecked; this is a reference-comparison item, not a confirmed port regression.
+
+The first editor capture exposed a real clipping defect: `Entry point` ran past the 1100 px window
+and `Redo` was reduced to a sliver. The toolbar was reflowed into four rows, `Undo`/`Redo`/`Start`/
+`Entry point` moved to the fourth, and the `Ovl` column was widened. The recheck at 1200×800 passed
+all five points.
+
 ## Review checklist
 
 For every capture:

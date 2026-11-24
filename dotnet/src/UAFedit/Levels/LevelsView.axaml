@@ -35,11 +35,11 @@
               Padding="0,0,0,3" Margin="0,0,0,3">
         <StackPanel Orientation="Horizontal">
           <TextBlock Text="Lvl" Width="34" FontWeight="SemiBold" Margin="4,0" />
-          <TextBlock Text="Name" Width="150" FontWeight="SemiBold" Margin="4,0" />
+          <TextBlock Text="Name" Width="132" FontWeight="SemiBold" Margin="4,0" />
           <TextBlock Text="Size" Width="56" FontWeight="SemiBold" Margin="4,0" />
           <TextBlock Text="Used" Width="34" FontWeight="SemiBold" Margin="4,0" />
-          <TextBlock Text="Ovl" Width="30" FontWeight="SemiBold" Margin="4,0" />
-          <TextBlock Text="Pos" Width="28" FontWeight="SemiBold" Margin="4,0" />
+          <TextBlock Text="Ovl" Width="46" FontWeight="SemiBold" Margin="4,0" />
+          <TextBlock Text="Pos" Width="30" FontWeight="SemiBold" Margin="4,0" />
         </StackPanel>
       </Border>
 
@@ -49,12 +49,12 @@
           <DataTemplate DataType="levels:LevelCatalogEntry">
             <StackPanel Orientation="Horizontal" ToolTip.Tip="{Binding FileName}">
               <TextBlock Text="{Binding Number}" Width="34" Margin="4,0" />
-              <TextBlock Text="{Binding Name}" Width="150" Margin="4,0"
+              <TextBlock Text="{Binding Name}" Width="132" Margin="4,0"
                          TextTrimming="CharacterEllipsis" />
               <TextBlock Text="{Binding StatsSize}" Width="56" Margin="4,0" />
               <TextBlock Text="{Binding IsUsed}" Width="34" Margin="4,0" />
-              <TextBlock Text="{Binding IsOverland}" Width="30" Margin="4,0" />
-              <TextBlock Text="{Binding Position}" Width="28" Margin="4,0" Opacity="0.6" />
+              <TextBlock Text="{Binding IsOverland}" Width="46" Margin="4,0" />
+              <TextBlock Text="{Binding Position}" Width="30" Margin="4,0" Opacity="0.6" />
             </StackPanel>
           </DataTemplate>
         </ListBox.ItemTemplate>
@@ -95,8 +95,6 @@
               <TextBlock Text="Zoom" VerticalAlignment="Center" />
               <Slider Minimum="0.5" Maximum="8" Width="140" Value="{Binding Zoom}"
                       VerticalAlignment="Center" />
-              <Button Content="Start" Command="{Binding ShowStartLocationCommand}" />
-              <Button Content="Entry point" Command="{Binding ShowSelectedEntryPointCommand}" />
             </StackPanel>
 
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8"
@@ -112,8 +110,6 @@
               <ComboBox ItemsSource="{x:Static levels:LevelPanelViewModel.BlockageTypes}"
                         SelectedItem="{Binding SelectedBlockage}" Width="110" />
               <Button Content="Paint block" Command="{Binding PaintBlockageCommand}" />
-              <Button Content="Undo" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
-              <Button Content="Redo" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" />
             </StackPanel>
 
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8"
@@ -126,6 +122,14 @@
               <NumericUpDown Value="{Binding SelectedBackground}" Minimum="0" Maximum="255"
                              Increment="1" ShowButtonSpinner="False" Width="80" />
               <Button Content="Paint backdrop" Command="{Binding PaintBackgroundCommand}" />
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8"
+                        Margin="0,0,0,6">
+              <Button Content="Undo" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
+              <Button Content="Redo" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" />
+              <Button Content="Start" Command="{Binding ShowStartLocationCommand}" />
+              <Button Content="Entry point" Command="{Binding ShowSelectedEntryPointCommand}" />
             </StackPanel>
 
             <Border DockPanel.Dock="Bottom" Padding="2,6,2,0">

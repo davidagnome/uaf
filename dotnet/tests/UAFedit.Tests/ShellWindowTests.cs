@@ -120,6 +120,8 @@ public class ShellWindowTests
                 var model = (MainWindowViewModel)window.DataContext!;
                 Assert.True(model.Open(scratch));
                 model.SelectedPane = EditorPane.Levels;
+                window.Width = 1200;
+                window.Height = 800;
                 window.UpdateLayout();
 
                 var bitmap = window.CaptureRenderedFrame();

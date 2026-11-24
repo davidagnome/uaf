@@ -3120,8 +3120,12 @@ public sealed class Game
         var config = design.Config;
         config.Rewind();
 
-        var horizontal = design.Art("border_Horizontal.png");
-        var vertical = design.Art("border_Vertical.png");
+        var horizontal = design.Art(config.TryGetValue("DEF_HORZ_BAR", out string horz, consume: false)
+            ? horz
+            : "border_Horizontal.png");
+        var vertical = design.Art(config.TryGetValue("DEF_VERT_BAR", out string vert, consume: false)
+            ? vert
+            : "border_Vertical.png");
 
         if (horizontal is not null)
         {
@@ -3137,7 +3141,10 @@ public sealed class Game
             Blit(config, vertical, "VERT_BAR_LONG", "VERT_BAR_RIGHT");
         }
 
-        var frame = design.Art("border_Viewport.png");
+        var frame = design.Art(config.TryGetValue("DEF_FRAME", out string defaultFrame,
+                                                  consume: false)
+            ? defaultFrame
+            : "border_Viewport.png");
         if (frame is not null && config.TryGetPoint("VIEWPORT_FRAME", out int fx, out int fy))
         {
             Blitter.BlitOpaque(screen, fx, fy, frame);
