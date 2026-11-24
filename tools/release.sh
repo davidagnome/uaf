@@ -32,18 +32,19 @@ info() { printf '\033[1;36m== %s\033[0m\n' "$*"; }
 info "publishing $VERSION for: ${RIDS[*]}"
 rm -rf "$OUT"
 mkdir -p "$OUT"
-"$ROOT/tools/publish.sh" "${RIDS[@]}"
+# --editor publishes UAFedit beside UAFcoreApp, so both the game and the editor are packaged.
+"$ROOT/tools/publish.sh" --editor "${RIDS[@]}"
 
 package_windows() {
   local src="$1" rid="$2" zip_path="$OUT/UAFcore-${VERSION}-${rid}.zip"
   info "packaging Windows ($rid)"
+  # The publish folder already holds UAFcoreApp and an editor/ subfolder, so one zip carries both.
   (cd "$ROOT/out/publish" && zip -qr "$zip_path" "$rid")
   echo "  $zip_path"
 }
 
-package_macos() {
-  local src="$1" rid="$2" app="$OUT/DungeonCraft-${VERSION}-${rid}.app"
-  info "packaging macOS ($rid)"
+bundle_macos() {
+  local src="$1" app="$2" executable="$3" name="$4"
   rm -rf "$app"
   mkdir -p "$app/Contents/MacOS"
 
@@ -57,13 +58,13 @@ package_macos() {
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>UAFcoreApp</string>
+    <string>${executable}</string>
     <key>CFBundleIdentifier</key>
-    <string>org.uaf.UAFcore</string>
+    <string>org.uaf.${executable}</string>
     <key>CFBundleName</key>
-    <string>Dungeon Craft</string>
+    <string>${name}</string>
     <key>CFBundleDisplayName</key>
-    <string>Dungeon Craft</string>
+    <string>${name}</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -80,6 +81,15 @@ EOF
 
   (cd "$OUT" && zip -qr "${app}.zip" "$(basename "$app")")
   echo "  ${app}.zip"
+}
+
+package_macos() {
+  local src="$1" rid="$2"
+  info "packaging macOS ($rid)"
+  bundle_macos "$src" "$OUT/DungeonCraft-${VERSION}-${rid}.app" \
+               UAFcoreApp "Dungeon Craft"
+  bundle_macos "$src/editor" "$OUT/DungeonCraft-Editor-${VERSION}-${rid}.app" \
+               UAFedit "Dungeon Craft Editor"
 }
 
 package_linux() {
