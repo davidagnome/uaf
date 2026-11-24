@@ -165,7 +165,7 @@ project honest:
 | Port commits | 398 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean except `tools/release.sh` (adds editor packaging) | `git status` |
 | C# source | ~112,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,680 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
+| Test suite | **5,681 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
 | CI | `.NET` and `Oracle (C++ reference build)` both green at HEAD | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish` | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -186,6 +186,7 @@ baseline; no commit after that date is required to start.
 | **Phase 4 — engine** | Playable: design picker, level walk, events, combat with spells/AI, town services, camp (11/12), party menu (12/12), save/load, character creation; **26 event types exercised by the corpus; 3 types inert, none used by a shipped design** | `UAFcore.Tests`, `EventTypeCoverageTests`, manual runs |
 | **Combat treasure** | `COMBAT_TREASURE` staged before a fight now merges into the post-combat spoils (items, money and item XP), and the stage clears on win, loss or flight | `CombatAftermathTests`, `Game.SettleCombat` |
 | **Event writers** | All 42 event types a design can contain write; `InnEvent`/`GPDLEvent` have no serialized shape | `EventWriterCorpusTests`, `RemainingEventWriterTests` |
+| **Legacy level IDs** | `LoadedDesign.Level` upgrades the template's numeric event keys through the design databases; the raw codec refuses without them, by design | `LevelLegacyUpgradeTests` |
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **Camp QUIT** | Asks `QUIT THE GAME?`; YES stops the run, NO returns to camp | `EventCampTests` |
 | **Combat SPEED** | The 1–9 game-speed menu sets the automatic-fight delay; the setting does not end the turn | `CombatSessionTests`, `UAFcore.App` |
@@ -246,7 +247,7 @@ confirmed by code, likely but unverified, or a verification task.
 |---|---|---|---|---|---|---|
 | **SR-01** | ~~Five event types have readers but no writers~~ — **done 2026-11-23**: `FlowControl`, `HealParty`, `JournalEvent`, `PlayMovieEvent`, `TakePartyItems` write and round-trip | — | — | — | — | `RemainingEventWriterTests` |
 | **SR-02** | Legacy tagged databases refuse to write: `classes.dat` CL1–CL4, `races.dat` RaceV1–V2; `baseclass.dat` Bcd1 refused | Confirmed | P0 | L | — | A modern template saves with no refusal; CL/Race conversions match reference; Bcd1 has a guided migration and a documented policy |
-| **SR-03** | `DefaultDesign`'s `Level000.lvl` refuses: event 3 (type 4) has numeric item/race/class/spell keys | Confirmed | P0 | M | SR-02, DB load | Level writer resolves keys through loaded databases; round-trip passes; reference loads |
+| **SR-03** | ~~`DefaultDesign`'s `Level000.lvl` refuses numeric event keys~~ — **the editor path works 2026-11-23**: `LoadedDesign.Level` runs `EventIdUpgrade` against the databases and the level writes. The raw codec still refuses, by design | — | — | — | — | `LevelLegacyUpgradeTests` |
 | **SR-04** | Very old reader branches refused: `GLOBAL_STATS` < 0.661 vault, 0.6991–0.842 spell-special, `MONEY_SACK` < 0.911, packed spell parameters, `spellLimitsType` < 0.780 | Confirmed | P1/P2 | M | — | Each either implemented with a real fixture or formally documented as matching a reference refusal |
 | **SR-05** | `PIC_DATA::SetDefaults` unported; constructing a `PIC_DATA` from an int is needed to write some character/monster records | Likely | P1 | S | — | New `.chr`/record writes with a defaulted picture; test |
 | **SR-06** | `EncodeOldDicePlusText` unported; legacy dice shapes cannot be written | Confirmed | P2 | S | — | Only if an editor path needs legacy output; otherwise document |
@@ -429,7 +430,7 @@ player/editor, **4–6 months**. The ranges are honest; the editor is the variab
 | Milestone | Scope | Exit criterion | Duration |
 |---|---|---|---|
 | **M0 — Truth, archive, baseline** | QA-08, QA-01, QA-07 (start), RE-01, commit working tree, tag baseline | `docs/PLAN.md` live; old plan archived; status matrix committed; CI green | 2–4 days |
-| **M1 — Player 0.9** | PL-23, PL-24, SR-03, QA-02/03/04, MD-07 | Scripted corpus playthrough: no `[not implemented]` for corpus events; 60 fps; visual suite reviewed; 0.9 artifacts built | 8–10 weeks |
+| **M1 — Player 0.9** | PL-23, PL-24, QA-02/03/04, MD-07 | Scripted corpus playthrough: no `[not implemented]` for corpus events; 60 fps; visual suite reviewed; 0.9 artifacts built | 8–10 weeks |
 | **M2 — Editor 0.95** | ED-01..08, ED-10..13, SR-02, SR-09, IM-01/04/05, QA-03 editor | New design → edit map/events/DBs → validate → save → reference editor opens → playtest; undo/redo; modern template | 12–16 weeks (overlap M1) |
 | **M3 — Media/platform** | MD-01..06, PL-08/11/12/14/15/16/17/18 as scheduled, IM-02/03 | Video plays; FRUA music plays; outdoor combat; DPI/input; 3-OS QA matrix | 8–12 weeks (overlap) |
 | **M4 — Release 1.0** | RE-02..10, docs, beta, signing, release checklist | Signed/notarized artifacts; no P0 open; beta feedback triaged; docs current | 4–6 weeks |
@@ -523,7 +524,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,680 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,681 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |
