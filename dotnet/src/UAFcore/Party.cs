@@ -68,6 +68,16 @@ public sealed class Party
     /// </remarks>
     public int MoneyPooled { get; set; }
 
+    /// <summary>
+    /// The game-speed setting, 0–8 (<c>PARTY::speed</c>).
+    /// </summary>
+    /// <remarks>
+    /// <b>The savegame carries it and the combat SPEED menu changes it.</b> It is a presentation
+    /// setting rather than a rule, but it is party state, not a per-fight one — a player who sets
+    /// speed 8 keeps it into the next fight and across a load.
+    /// </remarks>
+    public int Speed { get; set; } = 4;
+
     /// <summary>The party's common purse.</summary>
     /// <remarks>
     /// Where treasure lands when it is not given to one character. Built against the design's own

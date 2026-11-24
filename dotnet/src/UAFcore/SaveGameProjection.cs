@@ -158,11 +158,11 @@ public static class SaveGameProjection
 
     /// <summary>The <c>PARTY</c> scalars.</summary>
     /// <remarks>
-    /// <b>Six fields have no live counterpart and go out as zero</b> — the party's name, its
-    /// movement speed, the selected inventory item, the two trade slots and the difficulty
-    /// (<c>skillLevel</c>). None is read by anything this port runs, but all six are read by the
-    /// reference, so a save written here and loaded there arrives on the lowest difficulty with an
-    /// unnamed party. Listing them is cheaper than pretending the projection is total.
+    /// <b>Five fields have no live counterpart and go out as zero</b> — the party's name, the
+    /// selected inventory item, the two trade slots and the difficulty (<c>skillLevel</c>). None
+    /// is read by anything this port runs, but all five are read by the reference, so a save
+    /// written here and loaded there arrives on the lowest difficulty with an unnamed party.
+    /// Listing them is cheaper than pretending the projection is total.
     /// </remarks>
     private static PartyState PartyOf(Game game)
     {
@@ -179,7 +179,7 @@ public static class SaveGameProjection
             AreaView: 0,
             Searching: game.Party.Searching ? 1 : 0,
             Level: (byte)game.LevelIndex,
-            Speed: 0,
+            Speed: (byte)Math.Clamp(game.Party.Speed, 0, 8),
             PosX: game.X,
             PosY: game.Y,
             PrevPosX: game.X,

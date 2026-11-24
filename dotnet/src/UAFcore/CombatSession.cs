@@ -114,6 +114,9 @@ public sealed class CombatSession
     /// </remarks>
     public int Speed { get; private set; } = 4;
 
+    /// <summary>Called when the SPEED menu changes the setting; set by the host.</summary>
+    public Action<int>? SpeedChanged { get; set; }
+
     /// <summary>Everybody in the fight, party first.</summary>
     public IReadOnlyList<Combatant> Combatants => combatants;
 
@@ -225,7 +228,8 @@ public sealed class CombatSession
                                           = null,
                                       Func<string, SpellRecord?>? spellInfo = null,
                                       WallOverrides? overrides = null,
-                                      bool useWallIndex = false)
+                                      bool useWallIndex = false,
+                                      int speed = 4)
     {
         ArgumentNullException.ThrowIfNull(combat);
         ArgumentNullException.ThrowIfNull(dice);
@@ -269,6 +273,7 @@ public sealed class CombatSession
         {
             NoMagic = combat.NoMagic != 0,
             spellInfo = spellInfo,
+            Speed = Math.Clamp(speed, 0, 8),
 
             // Kept so a monster joining mid-fight is measured the same way the first ones were.
             iconOf = SizeOf,
@@ -355,6 +360,7 @@ public sealed class CombatSession
     private bool ChooseSpeed(Combatant actor)
     {
         Speed = Math.Clamp(Menu.ActiveItem, 0, 8);
+        SpeedChanged?.Invoke(Speed);
         Mode = CombatMenuMode.Command;
         CombatMenu.Build(Menu, OptionsFor(actor), acting: true);
         Message = $"Game speed {Speed + 1}.";

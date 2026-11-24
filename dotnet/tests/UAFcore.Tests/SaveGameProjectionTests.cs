@@ -110,6 +110,25 @@ public class SaveGameProjectionTests : IDisposable
     }
 
     [Fact]
+    public void The_party_speed_survives_a_save_and_load()
+    {
+        using var design = Open();
+        if (design is null)
+        {
+            return;
+        }
+
+        var game = new Game(design);
+        game.Party.Speed = 8;
+        Directory.CreateDirectory(scratch);
+        Assert.Null(SaveInto(game, 0));
+
+        var loaded = new Game(design);
+        Assert.Null(LoadFrom(loaded, 0));
+        Assert.Equal(8, loaded.Party.Speed);
+    }
+
+    [Fact]
     public void A_character_effect_survives_a_save_and_load()
     {
         // A blessing lives only in the runtime effect list; without projecting it, every save

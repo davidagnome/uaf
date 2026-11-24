@@ -346,6 +346,8 @@ public class CombatSessionTests
         }
 
         var actor = session.Combatants[session.Acting];
+        int? reported = null;
+        session.SpeedChanged = speed => reported = speed;
         while (CombatMenu.At(session.Menu.ActiveItem) != CombatCommand.Speed)
         {
             session.Update(InputEvent.KeyDown(VirtualKey.Right));
@@ -365,6 +367,7 @@ public class CombatSessionTests
         session.Update(InputEvent.KeyDown(VirtualKey.Return));
 
         Assert.Equal(7, session.Speed);
+        Assert.Equal(7, reported);
         Assert.Equal(CombatMenuMode.Command, session.Mode);
         Assert.Contains("8", session.Message);
         Assert.False(actor.TurnIsDone);

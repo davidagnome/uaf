@@ -1673,6 +1673,7 @@ public sealed class Game
         Party.ActiveCharacter = Math.Clamp(save.Party.ActiveCharacter, 0,
                                            Math.Max(Party.Count - 1, 0));
         Party.MoneyPooled = save.Party.MoneyPooled;
+        Party.Speed = save.Party.Speed;
         Party.Searching = save.Party.Searching != 0;
         Party.Pooled.Clear();
         Party.Pooled.Add(Purse.FromRecord(save.Pool, Money));
@@ -2119,10 +2120,12 @@ public sealed class Game
                                      name => design.Art(name, SurfaceKind.Icon), partyIcons,
                                      id => design.Spell(id),
                                      LevelOverrides(LevelIndex),
-                                     GlobalAslHas("UseWallIndex"));
+                                     GlobalAslHas("UseWallIndex"),
+                                     speed: Party.Speed);
         Combat.ItemInfo = id => design.Item(id);
         Combat.MonsterInfo = id => design.Monster(id);
         Combat.AiScript = design.AiScript;
+        Combat.SpeedChanged = speed => Party.Speed = speed;
         Message = "Combat!";
         return true;
     }
