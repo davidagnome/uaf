@@ -2,9 +2,11 @@ using System.Collections.Concurrent;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using UAFedit.ViewModels;
 using UAFedit.Views;
+using UAFcore;
 
 namespace UAFedit.Tests;
 
@@ -43,7 +45,11 @@ public class ShellWindowTests
         var thread = new Thread(() =>
         {
             AppBuilder.Configure<App>()
-                      .UseHeadless(new AvaloniaHeadlessPlatformOptions())
+                      .UseHeadless(new AvaloniaHeadlessPlatformOptions
+                      {
+                          UseHeadlessDrawing = false,
+                      })
+                      .UseSkia()
                       .SetupWithoutStarting();
 
             foreach (var item in Work.GetConsumingEnumerable())
@@ -90,6 +96,61 @@ public class ShellWindowTests
         if (failure is not null)
         {
             throw new InvalidOperationException("the shell window failed to build", failure);
+        }
+    }
+
+    /// <summary>
+    /// Renders the editor shell for a vision review.
+    /// </summary>
+    /// <remarks>
+    /// Set <c>UAF_SCREENSHOT_DIR</c> to write a PNG; without it the window is still rendered, so the
+    /// test catches a binding or layout failure on a normal run. The image is not a golden — it is
+    /// the input to the visual check that a hash cannot perform.
+    /// </remarks>
+    [Fact]
+    public void The_editor_can_be_captured_for_vision_review()
+    {
+        string scratch = Path.Combine(Path.GetTempPath(), $"uaf-editor-shot-{Guid.NewGuid():N}");
+        DesignTemplate.CreateAt(scratch);
+
+        try
+        {
+            OnUiThread(window =>
+            {
+                var model = (MainWindowViewModel)window.DataContext!;
+                Assert.True(model.Open(scratch));
+                model.SelectedPane = EditorPane.Levels;
+                window.UpdateLayout();
+
+                var bitmap = window.CaptureRenderedFrame();
+                if (bitmap is null)
+                {
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                    bitmap = window.GetLastRenderedFrame();
+                }
+
+                Assert.NotNull(bitmap);
+
+                if (Environment.GetEnvironmentVariable("UAF_SCREENSHOT_DIR") is { Length: > 0 } dir)
+                {
+                    Directory.CreateDirectory(dir);
+                    string path = Path.Combine(dir, "editor-levels.png");
+                    using (var file = File.Create(path))
+                    {
+                        bitmap!.Save(file);
+                    }
+
+                    Assert.True(new FileInfo(path).Length > 10_000,
+                                $"the editor capture is only {new FileInfo(path).Length} bytes");
+                }
+            });
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                Directory.Delete(scratch, recursive: true);
+            }
         }
     }
 

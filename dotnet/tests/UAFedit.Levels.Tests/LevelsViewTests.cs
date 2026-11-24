@@ -97,7 +97,7 @@ public class LevelsViewTests
 
             // Nothing open yet, so the map has no level and draws its empty backdrop.
             Assert.Null(map.Model);
-            Assert.Equal(4, view.GetVisualDescendants().OfType<TabItem>().Count());
+            Assert.Equal(5, view.GetVisualDescendants().OfType<TabItem>().Count());
         });
     }
 

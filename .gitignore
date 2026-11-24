@@ -374,5 +374,8 @@ dotnet/spike/**/obj/
 
 # uaf-fileprobe scratch output
 probe.json
+
+# Vision-review captures; local only
+dev-screenshots/
 /.claude
 .wine-check/

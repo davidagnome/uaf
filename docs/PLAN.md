@@ -165,7 +165,7 @@ project honest:
 | Port commits | 398 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean except `tools/release.sh` (adds editor packaging) | `git status` |
 | C# source | ~112,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,693 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
+| Test suite | **5,695 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
 | CI | `.NET` and `Oracle (C++ reference build)` both green at HEAD | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish` | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -190,6 +190,7 @@ baseline; no commit after that date is required to start.
 | **Character effects** | Runtime spell effects are projected into the savegame and restored without replaying the stacking rules | `SaveGameProjectionTests`, `SpellEffectList.Restore` |
 | **Party speed** | Saved and loaded; a fight starts at the party's speed and the SPEED menu writes back to it | `SaveGameProjectionTests`, `CombatSessionTests` |
 | **Performance baseline** | `UAFcoreApp --benchmark`; `SomethingWild` at 0.72 ms/frame, 6.3 KB/frame, 14.4 MB live on macOS arm64 | `docs/PERFORMANCE.md` |
+| **Screenshot review** | Player frames via `tools/dev-screenshots.py`; editor frame via the headless Skia test; both land in gitignored `dev-screenshots/` | `docs/SCREENSHOTS.md` |
 | **Editor playtest** | File > Playtest launches the game on the open design, from a published executable or the development project | `GameLauncherTests` |
 | **Map editing, first slice** | Wall, blockage, zone, backdrop and step-event brushes/table with per-level undo/redo; edits survive switching levels, save and a fresh read | `LevelEditTests` |
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
@@ -405,7 +406,7 @@ verify XMI variants first.
 |---|---|---|---|---|---|---|
 | **QA-01** | Generated status matrix from code/tests (files, events, GPDL, dialogs, media) | Confirmed | P0 | S | — | `dotnet run` emits a matrix; plan/README link it |
 | **QA-02** | Reference visual oracle from a Windows C++ build/CrossOver | Confirmed | P0 | M | — | Reference frames stored for player and editor scenes |
-| **QA-03** | Golden frames/screenshots for player and editor | Partial | P0 | M | QA-02 | Frame hashes + visual review; regressions fail |
+| **QA-03** | Golden frames/screenshots for player and editor. **Player and editor capture harnesses exist** (`tools/dev-screenshots.py`, headless Skia test); reference frames and an automated perceptual comparison remain | Partial | P0 | M | QA-02 | Frame hashes + visual review; regressions fail |
 | **QA-04** | Corpus fixtures in CI (pinned/cached); no silent skips | Confirmed | P0 | S/M | — | CI fails or warns loudly if corpus absent; critical tests ran |
 | **QA-05** | Property/fuzz tests for archive/writers/events | Partial | P1 | M | — | Random structures round-trip; malformed input fails cleanly |
 | **QA-06** | Performance benchmarks and regression gate | Confirmed | P0 | S/M | — | CI records frame time; budget enforced |
@@ -529,7 +530,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,693 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,695 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |

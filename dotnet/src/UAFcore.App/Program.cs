@@ -9,7 +9,7 @@ using UAFcore;
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("usage: UAFcore <design-directory> [--dump <path>] [--benchmark]");
+    Console.Error.WriteLine("usage: UAFcore <design-directory> [--dump <path>] [--steps <n>] [--benchmark]");
     Console.Error.WriteLine();
     Console.Error.WriteLine("  The directory containing Data/ and Resources/, e.g.");
     Console.Error.WriteLine("  reference/SomethingWild.dsn");
@@ -25,14 +25,24 @@ if (dumpAt >= 0 && dumpAt + 1 < args.Length)
     dumpPath = args[dumpAt + 1];
 }
 
+// How far to walk before dumping. Zero is the untouched start frame; the default keeps the
+// original smoke-test behaviour of finding an event.
+int dumpSteps = 200;
+int stepsAt = Array.IndexOf(args, "--steps");
+if (stepsAt >= 0 && stepsAt + 1 < args.Length
+    && int.TryParse(args[stepsAt + 1], out int requestedSteps))
+{
+    dumpSteps = Math.Max(0, requestedSteps);
+}
+
 bool benchmark = args.Contains("--benchmark", StringComparer.Ordinal);
 
 // The design directory is the one argument that is not a flag. When it is missing — a double-click
 // on the .app, or `UAFcoreApp` with no arguments — ask for it with the native folder picker, which
 // is what the original engine's DESIGN_SELECT_MENU_DATA did (XBrowseForFolder).
-string root = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)
-                                        && a != dumpPath)
-              ?? PickDesign();
+string root = args.Length > 0 && !args[0].StartsWith("--", StringComparison.Ordinal)
+    ? args[0]
+    : PickDesign();
 
 if (root.Length == 0 || !Directory.Exists(root))
 {
@@ -67,7 +77,7 @@ if (dumpPath is not null)
     // initial draw.
     // Walk until an event fires, so the dump shows the executor doing something rather than an
     // empty corridor.
-    for (int i = 0; i < 200 && game.CurrentEvent is null; i++)
+    for (int i = 0; i < dumpSteps && game.CurrentEvent is null; i++)
     {
         game.Update(InputEvent.KeyDown(i % 3 == 2 ? VirtualKey.Right : VirtualKey.Up));
     }
