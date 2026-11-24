@@ -36,6 +36,12 @@ public sealed partial class LevelPanelViewModel : ObservableObject
     /// </remarks>
     public event EventHandler<MapPoint>? ScrollRequested;
 
+    private readonly Stack<LevelFile> undo = [];
+    private readonly Stack<LevelFile> redo = [];
+    private LevelFile? originalLevel;
+    private LevelFile? currentLevel;
+    private LevelMapModel? model;
+
     /// <summary>Opens a level for editing. <paramref name="entry"/> must carry a readable file.</summary>
     public LevelPanelViewModel(LoadedDesign design, LevelCatalogEntry entry)
     {
@@ -61,14 +67,16 @@ public sealed partial class LevelPanelViewModel : ObservableObject
                 ? ((int)design.Globals.StartX, (int)design.Globals.StartY)
                 : ((int, int)?)null;
 
-            Model = new LevelMapModel(level, entry.Stats, start)
+            model = new LevelMapModel(level, entry.Stats, start)
             {
                 UseWallIndex = HasGlobalFlag(design, "UseWallIndex"),
                 UseDoorAndOverlayIndex = HasGlobalFlag(design, "UseDoorAndOverlayIndex"),
             };
 
-            WallSlots = new WallSlotsViewModel(Model, Palette);
-            Zones = new ZonesViewModel(Model, Palette);
+            WallSlots = new WallSlotsViewModel(model!, Palette);
+            Zones = new ZonesViewModel(model!, Palette);
+            originalLevel = level;
+            currentLevel = level;
         }
 
         EntryPoints = new EntryPointsViewModel(entry.Stats);
@@ -89,7 +97,7 @@ public sealed partial class LevelPanelViewModel : ObservableObject
     /// the wall and zone tables sit after the event list — so there is no partial map to draw. The
     /// entry points still work, because they come from <c>game.dat</c>.
     /// </remarks>
-    public LevelMapModel? Model { get; }
+    public LevelMapModel? Model => model;
 
     public MapPalette Palette { get; }
 
@@ -99,10 +107,10 @@ public sealed partial class LevelPanelViewModel : ObservableObject
     public EntryPointsViewModel EntryPoints { get; }
 
     /// <summary>The level's wall-set table, or null when the file could not be read.</summary>
-    public WallSlotsViewModel? WallSlots { get; }
+    public WallSlotsViewModel? WallSlots { get; private set; }
 
     /// <summary>The level's zone table, or null when the file could not be read.</summary>
-    public ZonesViewModel? Zones { get; }
+    public ZonesViewModel? Zones { get; private set; }
 
     /// <summary>Whether there is a map to draw.</summary>
     public bool HasMap => Model is not null;
@@ -171,6 +179,137 @@ public sealed partial class LevelPanelViewModel : ObservableObject
 
     /// <summary>Whether the level's stats carry a per-cell override table at all.</summary>
     public bool HasOverrides => Entry.Stats?.Overrides is not null;
+
+    /// <summary>The four compass directions, for the side picker.</summary>
+    public static IReadOnlyList<Facing> Facings { get; } = Enum.GetValues<Facing>();
+
+    /// <summary>The blockage values, for the blockage picker.</summary>
+    public static IReadOnlyList<BlockageType> BlockageTypes { get; } =
+        Enum.GetValues<BlockageType>();
+
+    /// <summary>The wall-set slot the paint tool writes.</summary>
+    [ObservableProperty]
+    private int selectedWallIndex = 1;
+
+    /// <summary>The blockage the paint tool writes.</summary>
+    [ObservableProperty]
+    private BlockageType selectedBlockage = BlockageType.Open;
+
+    /// <summary>Whether the open level has edits that are not on disk.</summary>
+    public bool IsDirty => currentLevel is not null && !ReferenceEquals(currentLevel, originalLevel);
+
+    /// <summary>The edited level, or null when nothing has changed.</summary>
+    public LevelFile? EditedLevel => IsDirty ? currentLevel : null;
+
+    public bool CanUndo => undo.Count > 0;
+
+    public bool CanRedo => redo.Count > 0;
+
+    /// <summary>Paints the selected side's wall with <see cref="SelectedWallIndex"/>.</summary>
+    [RelayCommand]
+    private void PaintWall()
+    {
+        if (currentLevel is not { } level || SelectedCell is not { } point)
+        {
+            return;
+        }
+
+        SetLevel(LevelEdits.PaintWall(level, point.X, point.Y, SelectedSide, SelectedWallIndex),
+                 recordUndo: true);
+    }
+
+    /// <summary>Paints the selected side's blockage with <see cref="SelectedBlockage"/>.</summary>
+    [RelayCommand]
+    private void PaintBlockage()
+    {
+        if (currentLevel is not { } level || SelectedCell is not { } point)
+        {
+            return;
+        }
+
+        SetLevel(LevelEdits.PaintBlockage(level, point.X, point.Y, SelectedSide, SelectedBlockage),
+                 recordUndo: true);
+    }
+
+    /// <summary>Reverts the last map edit.</summary>
+    [RelayCommand]
+    private void Undo()
+    {
+        if (currentLevel is null || undo.Count == 0)
+        {
+            return;
+        }
+
+        redo.Push(currentLevel);
+        SetLevel(undo.Pop(), recordUndo: false, clearRedo: false);
+    }
+
+    /// <summary>Re-applies the last undone map edit.</summary>
+    [RelayCommand]
+    private void Redo()
+    {
+        if (currentLevel is null || redo.Count == 0)
+        {
+            return;
+        }
+
+        undo.Push(currentLevel);
+        SetLevel(redo.Pop(), recordUndo: false, clearRedo: false);
+    }
+
+    /// <summary>Marks the current level as saved.</summary>
+    public void AcceptChanges()
+    {
+        originalLevel = currentLevel;
+        undo.Clear();
+        redo.Clear();
+        NotifyEditState();
+    }
+
+    private void SetLevel(LevelFile level, bool recordUndo, bool clearRedo = true)
+    {
+        if (currentLevel is null)
+        {
+            return;
+        }
+
+        if (recordUndo)
+        {
+            undo.Push(currentLevel);
+        }
+
+        if (clearRedo)
+        {
+            redo.Clear();
+        }
+
+        currentLevel = level;
+        overridden = null;
+        model = new LevelMapModel(level, Entry.Stats, model?.StartLocation)
+        {
+            UseWallIndex = model?.UseWallIndex ?? false,
+            UseDoorAndOverlayIndex = model?.UseDoorAndOverlayIndex ?? false,
+        };
+
+        WallSlots = new WallSlotsViewModel(model!, Palette);
+        Zones = new ZonesViewModel(model!, Palette);
+
+        OnPropertyChanged(nameof(Model));
+        OnPropertyChanged(nameof(EffectiveModel));
+        OnPropertyChanged(nameof(HasMap));
+        OnPropertyChanged(nameof(WallSlots));
+        OnPropertyChanged(nameof(Zones));
+        OnPropertyChanged(nameof(SelectionDescription));
+        NotifyEditState();
+    }
+
+    private void NotifyEditState()
+    {
+        OnPropertyChanged(nameof(IsDirty));
+        OnPropertyChanged(nameof(EditedLevel));
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+    }
 
     /// <summary>
     /// Everything the selected square holds, as one line.

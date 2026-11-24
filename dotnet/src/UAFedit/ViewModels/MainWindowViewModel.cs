@@ -188,7 +188,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     SettingsPane ??= Watch(new DesignGlobalsViewModel(open));
                     break;
                 case EditorPane.Levels:
-                    LevelsPane ??= new LevelsViewModel(open);
+                    LevelsPane ??= Watch(new LevelsViewModel(open));
                     break;
                 case EditorPane.Events:
                     EventsPane ??= Watch(new EventEditorViewModel(open));
@@ -235,10 +235,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void OnPaneChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // The database panes raise IsDirty; the event pane raises both that and the level-level
-        // flag, because a stashed level is unsaved work even when the open one is clean.
+        // The database panes raise IsDirty; the event and level panes raise both that and the
+        // level-level flag, because a stashed level is unsaved work even when the open one is
+        // clean.
         if (e.PropertyName is nameof(IsDirty)
-                           or nameof(EventEditorViewModel.HasUnsavedLevels))
+                           or nameof(EventEditorViewModel.HasUnsavedLevels)
+                           or nameof(LevelsViewModel.HasUnsavedLevels))
         {
             OnPropertyChanged(nameof(IsDirty));
         }
@@ -248,7 +250,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void ClosePanes()
     {
         foreach (var pane in new INotifyPropertyChanged?[]
-                 { ItemsPane, MonstersPane, SpellsPane, EventsPane, AbilitiesPane,
+                 { ItemsPane, MonstersPane, SpellsPane, EventsPane, LevelsPane, AbilitiesPane,
                    SettingsPane })
         {
             if (pane is not null)
@@ -345,6 +347,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         || (MonstersPane?.IsDirty ?? false)
         || (SpellsPane?.IsDirty ?? false)
         || (EventsPane?.HasUnsavedLevels ?? false)
+        || (LevelsPane?.HasUnsavedLevels ?? false)
         || (AbilitiesPane?.IsDirty ?? false)
         || (SettingsPane?.IsDirty ?? false);
 
@@ -466,6 +469,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 }
 
                 abilities.AcceptChanges();
+            }
+
+            if (LevelsPane is { HasUnsavedLevels: true } levels)
+            {
+                var files = open.LevelFiles;
+
+                foreach (var (index, level) in levels.EditedLevels)
+                {
+                    if (index < 0 || index >= files.Count)
+                    {
+                        continue;
+                    }
+
+                    DesignSaver.SaveLevel(open.Root, files[index], level);
+                    written.Add(Path.GetFileName(files[index]));
+                }
+
+                levels.AcceptChanges();
             }
 
             if (EventsPane is { HasUnsavedLevels: true } events)

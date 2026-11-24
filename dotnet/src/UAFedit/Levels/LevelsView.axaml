@@ -99,6 +99,23 @@
               <Button Content="Entry point" Command="{Binding ShowSelectedEntryPointCommand}" />
             </StackPanel>
 
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8"
+                        Margin="0,0,0,6">
+              <TextBlock Text="Side" VerticalAlignment="Center" />
+              <ComboBox ItemsSource="{x:Static levels:LevelPanelViewModel.Facings}"
+                        SelectedItem="{Binding SelectedSide}" Width="90" />
+              <TextBlock Text="Wall" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding SelectedWallIndex}" Minimum="0" Maximum="255"
+                             Increment="1" ShowButtonSpinner="False" Width="80" />
+              <Button Content="Paint wall" Command="{Binding PaintWallCommand}" />
+              <TextBlock Text="Block" VerticalAlignment="Center" />
+              <ComboBox ItemsSource="{x:Static levels:LevelPanelViewModel.BlockageTypes}"
+                        SelectedItem="{Binding SelectedBlockage}" Width="110" />
+              <Button Content="Paint block" Command="{Binding PaintBlockageCommand}" />
+              <Button Content="Undo" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
+              <Button Content="Redo" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" />
+            </StackPanel>
+
             <Border DockPanel.Dock="Bottom" Padding="2,6,2,0">
               <TextBlock Text="{Binding SelectionDescription}" FontSize="11"
                          TextTrimming="CharacterEllipsis" />

@@ -49,6 +49,15 @@ public sealed record AreaMapCell(
     private static ReadOnlySpan<int> DirectionToSlot => [0, 2, 1, 3];
 
     /// <summary>
+    /// The raw array slot for a compass direction (0=north, 1=east, 2=south, 3=west).
+    /// </summary>
+    /// <remarks>
+    /// Exposed for writers/editors that need to replace one face while preserving the wire order;
+    /// indexing <see cref="Walls"/> by direction directly swaps east and south.
+    /// </remarks>
+    public static int SlotOf(int direction) => DirectionToSlot[direction & 3];
+
+    /// <summary>
     /// The wall index on one face. <paramref name="direction"/> is 0=north, 1=east, 2=south,
     /// 3=west. See the remarks for why this is not a plain index.
     /// </summary>

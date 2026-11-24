@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using UAF.Serialization;
 using UAFcore;
 
 namespace UAFedit.Levels;
@@ -72,15 +73,15 @@ public sealed partial class LevelsViewModel : ObservableObject
     private LevelCatalogEntry? selectedLevel;
 
     private LevelPanelViewModel? panel;
+    private readonly Dictionary<int, LevelPanelViewModel> panels = [];
 
     /// <summary>
-    /// The open level, built on demand.
+    /// The open level, built on demand and kept per file position.
     /// </summary>
     /// <remarks>
-    /// Building it re-reads the <c>.lvl</c> — <see cref="LoadedDesign.Level"/> holds no cache — so
-    /// this is deliberately not done while merely moving through the list in a keyboard-driven
-    /// selection. It is cached against the entry so that reading the property repeatedly, which
-    /// bindings do, costs one read.
+    /// <b>Edits survive switching away and back.</b> Each panel owns its own undo stack and level
+    /// snapshot; discarding it on selection change would throw away the author's work. The
+    /// dictionary is keyed by file position, which is the identity the save path uses.
     /// </remarks>
     public LevelPanelViewModel? Panel
     {
@@ -91,15 +92,43 @@ public sealed partial class LevelsViewModel : ObservableObject
                 return null;
             }
 
-            // Reference equality, not the record's: two entries only ever compare equal when they
-            // are the same row, and value equality on a LevelCatalogEntry walks a LevelStats and
-            // its eight entry points on every binding read.
-            if (!ReferenceEquals(panel?.Entry, entry))
+            if (!panels.TryGetValue(entry.Position, out panel))
             {
                 panel = new LevelPanelViewModel(design, entry);
+                panel.PropertyChanged += OnPanelChanged;
+                panels[entry.Position] = panel;
             }
 
             return panel;
+        }
+    }
+
+    /// <summary>Whether any open level has unsaved edits.</summary>
+    public bool HasUnsavedLevels => panels.Values.Any(p => p.EditedLevel is not null);
+
+    /// <summary>The edited levels, keyed by their position in <c>LevelFiles</c>.</summary>
+    public IReadOnlyList<(int Position, LevelFile Level)> EditedLevels =>
+        [.. panels.Values
+              .Where(p => p.EditedLevel is not null)
+              .Select(p => (p.Entry.Position, p.EditedLevel!))];
+
+    /// <summary>Marks every saved level clean.</summary>
+    public void AcceptChanges()
+    {
+        foreach (var open in panels.Values)
+        {
+            open.AcceptChanges();
+        }
+
+        OnPropertyChanged(nameof(HasUnsavedLevels));
+    }
+
+    private void OnPanelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LevelPanelViewModel.IsDirty)
+                           or nameof(LevelPanelViewModel.EditedLevel))
+        {
+            OnPropertyChanged(nameof(HasUnsavedLevels));
         }
     }
 

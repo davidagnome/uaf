@@ -1,0 +1,140 @@
+using UAF.Serialization;
+using UAFcore;
+using UAFedit.Map;
+
+namespace UAFedit.Levels.Tests;
+
+/// <summary>
+/// The first map editing tool: paint a wall and blockage, undo and redo.
+/// </summary>
+/// <remarks>
+/// A temp copy of the template is used rather than the template itself because the template's
+/// level file is <c>Level000.lvl</c>, which the level catalog deliberately does not list — a level
+/// number is its file number plus one, so <c>Level000</c> names index -1. File &gt; New renames it;
+/// this is the same path.
+/// </remarks>
+public class LevelEditTests : IDisposable
+{
+    private readonly string scratch =
+        Path.Combine(Path.GetTempPath(), $"uaf-level-edit-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(scratch))
+        {
+            Directory.Delete(scratch, recursive: true);
+        }
+
+        GC.SuppressFinalize(this);
+    }
+
+    private LoadedDesign OpenTemplate()
+    {
+        DesignTemplate.CreateAt(scratch);
+        return LoadedDesign.Open(scratch, role: ArchiveRole.Editor);
+    }
+
+    private static LevelPanelViewModel Panel(LoadedDesign design)
+    {
+        var catalog = LevelCatalog.Build(design);
+        Assert.NotEmpty(catalog.Entries);
+        return new LevelPanelViewModel(design, catalog.Entries[0]);
+    }
+
+    [Fact]
+    public void Painting_a_wall_changes_only_that_side_and_is_undoable()
+    {
+        using var design = OpenTemplate();
+        var panel = Panel(design);
+        var original = panel.Model!.Level;
+
+        panel.SelectedCell = new MapPoint(1, 1);
+        panel.SelectedSide = Facing.North;
+        panel.SelectedWallIndex = 5;
+
+        panel.PaintWallCommand.Execute(null);
+
+        Assert.True(panel.IsDirty);
+        Assert.NotNull(panel.EditedLevel);
+        int index = (1 * original.Width) + 1;
+        int before = original.Cells[index].WallAt((int)Facing.North);
+        Assert.Equal(5, panel.EditedLevel!.Cells[index].WallAt((int)Facing.North));
+
+        // The input level is immutable; the edit is a new record.
+        Assert.Equal(before, original.Cells[index].WallAt((int)Facing.North));
+
+        panel.UndoCommand.Execute(null);
+
+        Assert.False(panel.IsDirty);
+        Assert.Null(panel.EditedLevel);
+        Assert.Equal(before, panel.Model!.Level.Cells[index].WallAt((int)Facing.North));
+    }
+
+    [Fact]
+    public void Painting_a_blockage_round_trips_through_redo()
+    {
+        using var design = OpenTemplate();
+        var panel = Panel(design);
+
+        panel.SelectedCell = new MapPoint(2, 2);
+        panel.SelectedSide = Facing.East;
+        panel.SelectedBlockage = BlockageType.Locked;
+
+        panel.PaintBlockageCommand.Execute(null);
+        panel.UndoCommand.Execute(null);
+
+        Assert.False(panel.IsDirty);
+        Assert.True(panel.CanRedo);
+
+        panel.RedoCommand.Execute(null);
+
+        Assert.True(panel.IsDirty);
+        int index = (2 * panel.Model!.Width) + 2;
+        Assert.Equal(BlockageType.Locked,
+                     (BlockageType)panel.EditedLevel!.Cells[index]
+                         .BlockageAt((int)Facing.East)!.Value);
+    }
+
+    [Fact]
+    public void The_levels_menu_reports_the_edited_level()
+    {
+        using var design = OpenTemplate();
+        var levels = new LevelsViewModel(design);
+        levels.SelectedLevel = levels.Levels[0];
+        Assert.False(levels.HasUnsavedLevels);
+
+        var panel = levels.Panel!;
+        panel.SelectedCell = new MapPoint(0, 0);
+        panel.SelectedSide = Facing.South;
+        panel.PaintWallCommand.Execute(null);
+
+        Assert.True(levels.HasUnsavedLevels);
+        var edited = Assert.Single(levels.EditedLevels);
+        Assert.Equal(panel.Entry.Position, edited.Position);
+    }
+
+    [Fact]
+    public void A_painted_wall_survives_the_editor_save_and_a_fresh_read()
+    {
+        DesignTemplate.CreateAt(scratch);
+
+        using (var editor = new UAFedit.ViewModels.MainWindowViewModel())
+        {
+            Assert.True(editor.Open(scratch));
+            editor.SelectedPane = UAFedit.ViewModels.EditorPane.Levels;
+
+            var panel = editor.LevelsPane!.Panel!;
+            panel.SelectedCell = new MapPoint(1, 1);
+            panel.SelectedSide = Facing.North;
+            panel.SelectedWallIndex = 5;
+            panel.PaintWallCommand.Execute(null);
+
+            string result = editor.Save();
+            Assert.Contains("Level001.lvl", result, StringComparison.Ordinal);
+        }
+
+        using var design = LoadedDesign.Open(scratch, role: ArchiveRole.Editor);
+        var level = design.Level(0)!;
+        Assert.Equal(5, level.Cells[(1 * level.Width) + 1].WallAt((int)Facing.North));
+    }
+}

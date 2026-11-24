@@ -165,7 +165,7 @@ project honest:
 | Port commits | 398 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean except `tools/release.sh` (adds editor packaging) | `git status` |
 | C# source | ~112,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,687 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
+| Test suite | **5,692 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
 | CI | `.NET` and `Oracle (C++ reference build)` both green at HEAD | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish` | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -191,6 +191,7 @@ baseline; no commit after that date is required to start.
 | **Party speed** | Saved and loaded; a fight starts at the party's speed and the SPEED menu writes back to it | `SaveGameProjectionTests`, `CombatSessionTests` |
 | **Performance baseline** | `UAFcoreApp --benchmark`; `SomethingWild` at 0.72 ms/frame, 6.3 KB/frame, 14.4 MB live on macOS arm64 | `docs/PERFORMANCE.md` |
 | **Editor playtest** | File > Playtest launches the game on the open design, from a published executable or the development project | `GameLauncherTests` |
+| **Map editing, first slice** | Wall and blockage brushes with per-level undo/redo; edits survive switching levels, save and a fresh read | `LevelEditTests` |
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **Camp QUIT** | Asks `QUIT THE GAME?`; YES stops the run, NO returns to camp | `EventCampTests` |
 | **Combat SPEED** | The 1–9 game-speed menu sets the automatic-fight delay; the setting does not end the turn | `CombatSessionTests`, `UAFcore.App` |
@@ -316,8 +317,8 @@ record-edit** tool; it is not yet a full authoring environment.
 | ID | Gap | Conf. | P | Size | Depends | Acceptance |
 |---|---|---|---|---|---|---|
 | **ED-01** | Dialog/workflow triage: 131 generated templates, 9 wired tabs, no agreed target UX | Confirmed | P0 | S | — | A committed matrix classifies every dialog as covered/merge/rebuild/retire |
-| **ED-02** | Map editing is read-only: no paint tools, no cell edits, no level management | Confirmed | P0 | L | ED-01 | Paint walls/doors/overlays/backgrounds/blockage/zones/step events; add/delete/reorder levels; undo |
-| **ED-03** | Undo/redo, dirty tracking and crash recovery | Confirmed | P0 | L | ED-02 | Every edit is undoable/redoable; a crash does not lose an unsaved design |
+| **ED-02** | Map editing is read-only. **Started 2026-11-23:** wall and blockage brushes with per-level undo/redo and save. Still open: zones, backgrounds, doors, step events, cell contents, level add/delete/reorder, access overlay | Partial | P0 | L | ED-01 | Paint walls/doors/overlays/backgrounds/blockage/zones/step events; add/delete/reorder levels; undo |
+| **ED-03** | Undo/redo, dirty tracking and crash recovery. **Started:** map edits have per-level undo/redo; the database panes and event editor do not yet share a command history | Partial | P0 | L | ED-02 | Every edit is undoable/redoable; a crash does not lose an unsaved design |
 | **ED-04** | Shared pickers: art, sound, item, monster, spell, NPC, key, ability | Confirmed | P0 | M/L | ED-01 | Every picker opens, filters, previews and returns a valid key |
 | **ED-05** | Event editor completeness for every event type a design can contain (42; `InnEvent`/`GPDLEvent` have no serialized shape), subdialogs, chains, triggers, global events, logic blocks | Partial | P0 | L | ED-04 | Every editable type can be created/edited; chain preview; validation |
 | **ED-06** | Database editors: all fields for items, monsters, spells, classes, races, abilities, traits, spellgroups, special abilities | Partial | P0 | L | ED-04 | Every field in the record model is editable; save/reopen |
@@ -528,7 +529,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,687 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,692 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |
