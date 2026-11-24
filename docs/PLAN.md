@@ -165,7 +165,7 @@ project honest:
 | Port commits | 398 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean except `tools/release.sh` (adds editor packaging) | `git status` |
 | C# source | ~112,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,684 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
+| Test suite | **5,687 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
 | CI | `.NET` and `Oracle (C++ reference build)` both green at HEAD | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish` | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -190,6 +190,7 @@ baseline; no commit after that date is required to start.
 | **Character effects** | Runtime spell effects are projected into the savegame and restored without replaying the stacking rules | `SaveGameProjectionTests`, `SpellEffectList.Restore` |
 | **Party speed** | Saved and loaded; a fight starts at the party's speed and the SPEED menu writes back to it | `SaveGameProjectionTests`, `CombatSessionTests` |
 | **Performance baseline** | `UAFcoreApp --benchmark`; `SomethingWild` at 0.72 ms/frame, 6.3 KB/frame, 14.4 MB live on macOS arm64 | `docs/PERFORMANCE.md` |
+| **Editor playtest** | File > Playtest launches the game on the open design, from a published executable or the development project | `GameLauncherTests` |
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **Camp QUIT** | Asks `QUIT THE GAME?`; YES stops the run, NO returns to camp | `EventCampTests` |
 | **Combat SPEED** | The 1–9 game-speed menu sets the automatic-fight delay; the setting does not end the turn | `CombatSessionTests`, `UAFcore.App` |
@@ -324,7 +325,7 @@ record-edit** tool; it is not yet a full authoring environment.
 | **ED-08** | Art/sound browser, preview, import | Confirmed | P0 | M | ED-04 | Browse design assets, preview, assign, replace |
 | **ED-09** | Script editor with GPDL compile/check and error list | Partial | P1 | M | — | Compile errors shown with line numbers |
 | **ED-10** | Validation panel: links, missing assets, broken keys, scripts, version coherence | Confirmed | P0 | M | ED-05/06 | Pre-save report; blocks only on real errors; warnings explained |
-| **ED-11** | Playtest from editor (current level/party, hot reload if feasible) | Confirmed | P0 | M | — | Launch game at the edited level, return to editor |
+| **ED-11** | ~~Playtest from editor~~ — **done 2026-11-23**: File > Playtest launches `UAFcoreApp` or `dotnet run` on the open design | — | — | — | — | `GameLauncherTests` |
 | **ED-12** | Save/upgrade UX: atomic writes, backups, legacy conversion, reference-load check, bulk upgrade | Partial | P0 | M | SR-02/03 | Save never corrupts; upgrade is explained; reference opens the result |
 | **ED-13** | Modern template/new design: no Bcd1/CL1/RaceV1 in new designs | Confirmed | P0 | M | SR-02 | File > New produces a coherent modern design; reference opens it |
 | **ED-14** | FRUA import wizard + batch/CLI | Confirmed | P1 | M | IM-01 | Import from the UI and command line with progress/errors |
@@ -527,7 +528,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,684 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,687 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |

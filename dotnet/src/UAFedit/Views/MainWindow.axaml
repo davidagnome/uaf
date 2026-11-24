@@ -33,6 +33,7 @@
         <MenuItem Header="_Open Design…" Command="{Binding OpenDesignCommand}" />
         <MenuItem Header="_Save" Command="{Binding SaveDesignCommand}"
                   IsEnabled="{Binding IsDirty}" InputGesture="Ctrl+S" />
+        <MenuItem Header="_Playtest" Command="{Binding PlaytestCommand}" InputGesture="F5" />
         <Separator />
         <MenuItem Header="E_xit" Command="{Binding ExitCommand}" />
       </MenuItem>

@@ -614,6 +614,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void SaveDesign() => Status = Save();
 
     /// <summary>
+    /// Launches the game on the design currently open, without saving first.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately opens the design folder as it stands, so a playtest sees the files the editor
+    /// wrote — an in-memory edit that has not been saved is not part of the test.
+    /// </remarks>
+    [RelayCommand]
+    private void Playtest()
+    {
+        if (design is not { } open)
+        {
+            Status = "Open a design before playtesting.";
+            return;
+        }
+
+        Status = GameLauncher.Start(open.Root);
+    }
+
+    /// <summary>
     /// Copies the template into a folder and opens the copy.
     /// </summary>
     /// <returns>What happened, for the status line.</returns>
