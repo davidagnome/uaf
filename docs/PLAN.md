@@ -189,6 +189,7 @@ baseline; no commit after that date is required to start.
 | **Legacy level IDs** | `LoadedDesign.Level` upgrades the template's numeric event keys through the design databases; the raw codec refuses without them, by design | `LevelLegacyUpgradeTests` |
 | **Character effects** | Runtime spell effects are projected into the savegame and restored without replaying the stacking rules | `SaveGameProjectionTests`, `SpellEffectList.Restore` |
 | **Party speed** | Saved and loaded; a fight starts at the party's speed and the SPEED menu writes back to it | `SaveGameProjectionTests`, `CombatSessionTests` |
+| **Performance baseline** | `UAFcoreApp --benchmark`; `SomethingWild` at 0.72 ms/frame, 6.3 KB/frame, 14.4 MB live on macOS arm64 | `docs/PERFORMANCE.md` |
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **Camp QUIT** | Asks `QUIT THE GAME?`; YES stops the run, NO returns to camp | `EventCampTests` |
 | **Combat SPEED** | The 1–9 game-speed menu sets the automatic-fight delay; the setting does not end the turn | `CombatSessionTests`, `UAFcore.App` |
@@ -295,7 +296,7 @@ should not invent a byte-level conversion for it; instead:
 | **PL-21** | NPC removal side effects (`DCNPC_*.chr`, morale restore) | Confirmed | P2 | S | — | Party removal writes/keeps the character as reference does |
 | **PL-22** | Small rule/hook completions: `WhoPays` encumbrance, `WhoTries` `Attempt`, inventory class check/ready hooks, training thief/spell recalcs, rolled-character constitution, `SPELL_CASTER_LEVEL`, `CertainProbability`, current-event picture, `LogicBlock.ProcessLBInput` | Confirmed | P2 | M | — | Grouped test; each names its reference line |
 | **PL-23** | Save/load full-state audit; combat state if the reference supports it. **Done so far:** floor contents, staged combat treasure, character spell effects, party speed | Verify | P0 | M | — | Fixpoint save/load for every corpus design; no lost field |
-| **PL-24** | Performance: 60 fps target at 4K scaling and low memory | Verify | P0 | M | — | Benchmark suite; frame budget documented; no regression gate |
+| **PL-24** | Performance: 60 fps target at 4K scaling and low memory. **Baseline measured 2026-11-23** (`docs/PERFORMANCE.md`); CI regression gate and 4K presentation measurement remain | Verify | P0 | M | — | Benchmark suite; frame budget documented; no regression gate |
 | **PL-26** | Inventory polish: gray the command entries for the selected row (`ITEMS_MENU_DATA::OnUpdateUI`), the money-drop quantity prompt, and the character `IDENTIFY` script hook | Confirmed | P2 | S | — | A worn item grays DROP, a spent wand grays USE, money opens the quantity prompt, `IDENTIFY` scripts run |
 
 **Approach notes.** PL-01/02/03 are the same screen and should be one work item with three
@@ -531,7 +532,7 @@ A frame fails if any of these is visible:
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |
 | Visual | Frames match the product vision | Weak (self-goldens) | Reference oracle + scene suites |
-| Performance | Frame budget and memory | Unmeasured | Benchmarks and gate |
+| Performance | Frame budget and memory | Baseline measured (`docs/PERFORMANCE.md`) | CI regression gate; 4K presentation measurement |
 | Release | Installers work on clean machines | Partial | Signed packages, clean-VM matrix |
 
 ### 7.2 CI rules

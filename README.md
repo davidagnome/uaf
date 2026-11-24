@@ -36,8 +36,8 @@ Self-contained packages for Windows, macOS and Linux are produced by `tools/publ
 * `oracle` — C++ JSON dumper and golden fixtures used to validate the port
 * `tools` — publish, release and oracle helper scripts
 * `docs` — [`PLAN.md`](docs/PLAN.md), [`status-matrix.md`](docs/status-matrix.md),
-  [`SERIALIZATION.md`](docs/SERIALIZATION.md), [`MIGRATION.md`](docs/MIGRATION.md) and the
-  [`archive`](docs/archive/) of retired plans
+  [`PERFORMANCE.md`](docs/PERFORMANCE.md), [`SERIALIZATION.md`](docs/SERIALIZATION.md),
+  [`MIGRATION.md`](docs/MIGRATION.md) and the [`archive`](docs/archive/) of retired plans
 * `WebGLBuild` — WebGL and the Unity game engine
 
 ## Links

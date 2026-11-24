@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using UAF.Media;
 using UAF.Media.Sdl;
 using UAFcore;
@@ -8,7 +9,7 @@ using UAFcore;
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("usage: UAFcore <design-directory>");
+    Console.Error.WriteLine("usage: UAFcore <design-directory> [--dump <path>] [--benchmark]");
     Console.Error.WriteLine();
     Console.Error.WriteLine("  The directory containing Data/ and Resources/, e.g.");
     Console.Error.WriteLine("  reference/SomethingWild.dsn");
@@ -24,10 +25,14 @@ if (dumpAt >= 0 && dumpAt + 1 < args.Length)
     dumpPath = args[dumpAt + 1];
 }
 
+bool benchmark = args.Contains("--benchmark", StringComparer.Ordinal);
+
 // The design directory is the one argument that is not a flag. When it is missing — a double-click
 // on the .app, or `UAFcoreApp` with no arguments — ask for it with the native folder picker, which
 // is what the original engine's DESIGN_SELECT_MENU_DATA did (XBrowseForFolder).
-string root = args.Length > 0 && args[0] != "--dump" ? args[0] : PickDesign();
+string root = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)
+                                        && a != dumpPath)
+              ?? PickDesign();
 
 if (root.Length == 0 || !Directory.Exists(root))
 {
@@ -50,6 +55,11 @@ Console.WriteLine($"  {design.Globals.Characters.Count} characters, " +
                   $"{design.LevelFiles.Count} levels, " +
                   $"font {design.Globals.Font}");
 Console.WriteLine("  arrows move and turn, escape quits");
+
+if (benchmark)
+{
+    return RunBenchmark(game, design);
+}
 
 if (dumpPath is not null)
 {
@@ -116,6 +126,46 @@ while (game.Running)
 
 Console.WriteLine($"{game.Steps} steps, ended at ({game.X}, {game.Y}) facing {game.Facing}");
 return 0;
+
+/// <summary>
+/// Renders a fixed number of frames and reports the cost, without opening a window.
+/// </summary>
+/// <remarks>
+/// <b>This measures the product's drawing path, not SDL presentation.</b> Loading, update and
+/// presentation are separate costs; the frame budget is the one the software blitter owns, and it
+/// is the one a 4K window scales but does not change. The warm-up frames keep JIT and first-use
+/// caches out of the average.
+/// </remarks>
+static int RunBenchmark(Game game, LoadedDesign design)
+{
+    const int Warmup = 10;
+    const int Frames = 300;
+
+    for (int i = 0; i < Warmup; i++)
+    {
+        game.Render();
+    }
+
+    long before = GC.GetAllocatedBytesForCurrentThread();
+    long memory = GC.GetTotalMemory(forceFullCollection: false);
+    var watch = Stopwatch.StartNew();
+
+    for (int i = 0; i < Frames; i++)
+    {
+        game.Render();
+    }
+
+    watch.Stop();
+    long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+    var sample = game.Render();
+
+    double ms = watch.Elapsed.TotalMilliseconds / Frames;
+    Console.WriteLine(
+        $"benchmark: {design.Name} {sample.Width}x{sample.Height}, " +
+        $"{Frames} frames, {ms:0.00} ms/frame, {1000 / ms:0.0} fps, " +
+        $"{allocated / (double)Frames / 1024:0.0} KB/frame, {memory / 1024.0 / 1024.0:0.0} MB live");
+    return 0;
+}
 
 /// <summary>
 /// Asks for a design folder with the native picker, retrying while the chosen folder is not a
