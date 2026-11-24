@@ -166,6 +166,7 @@ public sealed class EventRunner
         Typing = null;
         TriesLeft = 0;
         pendingIdentify = null;
+        pendingCampQuit = false;
 
         return gameEvent switch
         {
@@ -2263,6 +2264,14 @@ public sealed class EventRunner
     /// <summary>The identification waiting on a yes/no, as a row index and the price.</summary>
     private (int Row, int Price)? pendingIdentify;
 
+    /// <summary>Whether the player has asked to quit and the confirmation is up.</summary>
+    public bool CampQuitOpen => pendingCampQuit;
+
+    /// <summary>Ends the game; set by the host, which owns the run loop.</summary>
+    public Action? QuitGame { get; set; }
+
+    private bool pendingCampQuit;
+
     /// <summary>Whether the shop's identify offer is up.</summary>
     public bool IdentifyOpen => pendingIdentify is not null;
 
@@ -2455,6 +2464,9 @@ public sealed class EventRunner
     /// <summary>The EXIT item's index in the encamp menu.</summary>
     public const int CampExit = 10;
 
+    /// <summary>The QUIT item's index in the encamp menu.</summary>
+    public const int CampQuit = 11;
+
     private const int CampSave = 0;
     private const int CampLoad = 1;
     private const int CampMagic = 3;
@@ -2579,11 +2591,44 @@ public sealed class EventRunner
                 BackupRequested = camp.ForceExit != 0;
                 return Complete(happened: true);
 
+            case CampQuit:
+                pendingCampQuit = true;
+                Menu.Reset();
+                SetupFixedMenu(lastAnchors, null, MenuOrientation.Horizontal,
+                               ("YES", 0), ("NO", 0));
+                escapeSelects = 1;
+                Menu.SetCurrentItem(1);
+                ShowText("QUIT THE GAME?");
+                return EventStep.Running;
+
             default:
-                // QUIT is the one entry left that pushes a screen this port has not built.
+                // Every other entry has either been built or does not exist.
                 Unimplemented = $"[{LabelOf(Menu.ActiveItem)} here -- not implemented]";
                 return EventStep.Running;
         }
+    }
+
+    /// <summary>Answers the camp's quit confirmation (<c>ENCAMP_MENU_DATA::OnReturnToTopOfQueue</c>).</summary>
+    /// <remarks>
+    /// <b>YES ends the run; NO returns to the camp menu.</b> The reference replaces the event with
+    /// <c>EXIT_DATA</c>, which is the same route a design's own end-play takes. The host owns the
+    /// run loop, so it is the host that is asked to stop.
+    /// </remarks>
+    private EventStep AnswerCampQuit()
+    {
+        pendingCampQuit = false;
+
+        if (Menu.ActiveItem == 0)
+        {
+            QuitGame?.Invoke();
+            return EventStep.Running;
+        }
+
+        Menu.Reset();
+        SetupFixedMenu(lastAnchors, null, MenuOrientation.Horizontal, CampMenu);
+        escapeSelects = CampExit;
+        UpdateCampMenu();
+        return EventStep.Running;
     }
 
     /// <summary>
@@ -5581,6 +5626,12 @@ public sealed class EventRunner
         if (pendingIdentify is not null)
         {
             return AnswerIdentify();
+        }
+
+        // The camp's quit confirmation sits over the camp menu.
+        if (pendingCampQuit)
+        {
+            return AnswerCampQuit();
         }
 
         // The inventory replaces the current event's menu, so it answers before the event does.

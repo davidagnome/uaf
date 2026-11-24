@@ -278,19 +278,37 @@ public class EventCampTests
         Assert.False(runner.Menu.Items[4].Enabled);
     }
 
-    [Theory]
-    [InlineData(11, "QUIT")]
-    public void The_entries_that_push_unbuilt_screens_are_named(int item, string label)
+    [Fact]
+    public void Quit_asks_first_and_yes_ends_the_run()
     {
-        // Named rather than silently doing nothing -- the difference is the whole signal while the
-        // executor is being built out.
-        var runner = new EventRunner();
+        bool quit = false;
+        var runner = new EventRunner { QuitGame = () => quit = true };
         runner.Begin(Camp(), Font(), Box, Anchors);
 
-        var step = Choose(runner, item);
+        Choose(runner, EventRunner.CampQuit);
 
-        Assert.Equal(EventStepKind.Running, step.Kind);
-        Assert.Contains(label, runner.Unimplemented);
+        Assert.True(runner.CampQuitOpen);
+        Assert.Equal(["YES", "NO"], runner.Menu.Items.Select(i => BitmapFont.Decode(i.Text)));
+
+        Choose(runner, 0);
+
+        Assert.True(quit);
+        Assert.False(runner.CampQuitOpen);
+    }
+
+    [Fact]
+    public void Quit_can_be_declined_and_returns_to_camp()
+    {
+        bool quit = false;
+        var runner = new EventRunner { QuitGame = () => quit = true };
+        runner.Begin(Camp(), Font(), Box, Anchors);
+
+        Choose(runner, EventRunner.CampQuit);
+        Choose(runner, 1);
+
+        Assert.False(quit);
+        Assert.False(runner.CampQuitOpen);
+        Assert.Equal("SAVE", BitmapFont.Decode(runner.Menu.Items[0].Text));
     }
 
     [Fact]

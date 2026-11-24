@@ -560,6 +560,9 @@ public sealed class Game
         Runner.TalkEventOfActive = () => Party.Active?.Record.TalkEvent ?? 0;
         Runner.ApplyPartyConfirm = ApplyPartyConfirm;
 
+        // QUIT ends the run loop; the host owns it, so the screen asks the host.
+        Runner.QuitGame = () => Running = false;
+
         // The party menu's TRAIN entry is dark unless all three conditions hold, and it is
         // recomputed on every pass because TAB can change who is standing at the counter.
         TrainingRules RulesFor(Character who) =>

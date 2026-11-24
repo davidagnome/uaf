@@ -165,7 +165,7 @@ project honest:
 | Port commits | 398 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean except `tools/release.sh` (adds editor packaging) | `git status` |
 | C# source | ~112,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,674 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
+| Test suite | **5,675 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
 | CI | `.NET` and `Oracle (C++ reference build)` both green at HEAD | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish` | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -186,6 +186,7 @@ baseline; no commit after that date is required to start.
 | **Phase 4 — engine** | Playable: design picker, level walk, events, combat with spells/AI, town services, camp (11/12), party menu (12/12), save/load, character creation; **26 event types exercised by the corpus; 3 types inert, none used by a shipped design** | `UAFcore.Tests`, `EventTypeCoverageTests`, manual runs |
 | **Combat treasure** | `COMBAT_TREASURE` staged before a fight now merges into the post-combat spoils (items, money and item XP), and the stage clears on win, loss or flight | `CombatAftermathTests`, `Game.SettleCombat` |
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
+| **Camp QUIT** | Asks `QUIT THE GAME?`; YES stops the run, NO returns to camp | `EventCampTests` |
 | **Phase 5 — editor** | Shell, inspector, level/map view, event editor, six database editors, settings, cross-reference, save/new; reference editor loads a port-saved design | `UAFedit.*.Tests`, `UAFedit.Oracle.Tests` |
 | **Phase 6 — FRUA importer** | End-to-end on `HEIRS`, `TUTORIAL`, `SL4-FATH`; oracle diff harness green; monster/NPC/class improvements over reference | `FruaImportOracleDiffTests`, `FruaImportLoadsTests` |
 | **Phase 7 — packaging** | Case-insensitive assets, self-contained publish, Windows/macOS/Linux packaging, migration guide, window scaling | `tools/release.sh`, `out/publish` |
@@ -269,7 +270,7 @@ should not invent a byte-level conversion for it; instead:
 | **PL-01** | ~~Inventory `USE`~~ — **done 2026-11-23**: item spell or use-event, charge spent first | — | — | — | — | `EventInventoryScreenTests` |
 | **PL-02** | ~~Inventory `DROP`~~ — **done 2026-11-23** for ordinary items, including live floor contents and save/load; money's quantity prompt remains | — | — | — | — | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **PL-03** | ~~Inventory `IDENTIFY`~~ — **done 2026-11-23** for the shop's free/paid service; the character `IDENTIFY` script hook remains | — | — | — | — | `EventInventoryScreenTests` |
-| **PL-04** | Camp `QUIT` | Confirmed | P0 | S | — | Confirm + return to design picker/desktop; save prompt; test |
+| **PL-04** | ~~Camp `QUIT`~~ — **done 2026-11-23**: confirmation, then the host stops the run | — | — | — | — | `EventCampTests` |
 | **PL-05** | Combat `SPEED` (game-speed presentation control) | Confirmed | P1 | S | — | Changes automatic speed as reference; menu state correct; may be waived as a presentation setting |
 | **PL-06** | Combat spell aim for `SelectedByCount`, `TouchedTargets`, `SelectByHitDice` | Confirmed | P0 | M | — | Each mode picks the right combatants; visual test |
 | **PL-07** | Monster spell target choice via Forth | Confirmed | P1 | M | Forth | AI uses the design's script; legal fallback; test |
@@ -520,7 +521,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,674 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,675 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |
@@ -702,7 +703,8 @@ mostly unblock the rest.
 7. **Inventory** — **done 2026-11-23** (PL-01..03): USE, DROP and IDENTIFY run against the live
    party; DROP persists through the savegame tail. Remaining polish (menu gray states, money-drop
    quantity, `IDENTIFY` scripts) is PL-26.
-8. **Camp QUIT** (PL-04) and **combat SPEED** (PL-05): small, visible, closes the last menu holes.
+8. **Combat SPEED** (PL-05): the last combat-menu entry; it is a presentation setting rather than a
+   combat rule, so it can ship later without blocking play.
 9. **Write the five missing event writers** (SR-01): use the readers and `Export(JWriter&)`; one
    synthetic fixture per type.
 10. **Create the modern template** (ED-13/SR-02): a new-design template with `Bcd5`/`CL5`/`RaceV3`
