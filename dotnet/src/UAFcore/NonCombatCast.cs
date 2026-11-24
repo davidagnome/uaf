@@ -184,12 +184,13 @@ public static class NonCombatCast
     /// </para>
     /// </remarks>
     public static CastPlan Plan(Character caster, IReadOnlyList<Character> party,
-                                SpellRecord? spell, bool memorized, int casterLevel = -1)
+                                SpellRecord? spell, bool memorized, int casterLevel = -1,
+                                bool requireCaster = true)
     {
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(party);
 
-        if (!SpellPermissions.CanCast(caster))
+        if (requireCaster && !SpellPermissions.CanCast(caster))
         {
             return Refused(CastRefusal.CannotCast, casterLevel);
         }

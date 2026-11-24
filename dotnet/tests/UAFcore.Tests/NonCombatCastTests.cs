@@ -120,6 +120,19 @@ public class NonCombatCastTests
     }
 
     [Fact]
+    public void An_item_spell_bypasses_the_caster_class_check()
+    {
+        // A wand is why this path exists: the reference's CAST_NON_COMBAT_SPELL_MENU_DATA does
+        // not ask whether the holder can cast, only whether the spell may be used in camp.
+        var monster = Member("Ogre", type: (byte)CombatantKind.Monster);
+
+        var plan = NonCombatCast.Plan(monster, [monster], Spell(), memorized: true,
+                                      requireCaster: false);
+
+        Assert.Equal(CastRefusal.None, plan.Refusal);
+    }
+
+    [Fact]
     public void An_unmemorised_spell_does_nothing_at_all()
     {
         var who = Member();

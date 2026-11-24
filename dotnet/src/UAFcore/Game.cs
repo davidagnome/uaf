@@ -305,9 +305,10 @@ public sealed class Game
             CastNonCombat(spellId, Party.Active is { } who
                                      && who.Book.Find(spellId) is { Memorized: > 0 });
 
-        Runner.CastItemSpell = spellId => CastNonCombat(spellId, memorized: true);
+        Runner.CastItemSpell = spellId => CastNonCombat(spellId, memorized: true,
+                                                        requireCaster: false);
 
-        CastRefusal CastNonCombat(string spellId, bool memorized)
+        CastRefusal CastNonCombat(string spellId, bool memorized, bool requireCaster = true)
         {
             if (Party.Active is not { } who)
             {
@@ -315,7 +316,8 @@ public sealed class Game
             }
 
             var record = design.Spell(spellId);
-            var plan = NonCombatCast.Plan(who, Party.Members, record, memorized);
+            var plan = NonCombatCast.Plan(who, Party.Members, record, memorized,
+                                          requireCaster: requireCaster);
 
             if (plan.NeedsSelection)
             {
