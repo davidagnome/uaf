@@ -140,6 +140,7 @@ public sealed class Game
         Money = design.Globals.Money is { } currency
             ? MoneyRules.FromDesign(currency)
             : MoneyRules.Default;
+        StagedCombatMoney = new Purse(Money);
         Party = new Party { Pooled = new Purse(Money) };
         Vaults = new GlobalVaults(Money);
 
@@ -1653,16 +1654,21 @@ public sealed class Game
     /// fight.
     /// </para>
     /// <para>
-    /// <b>Nothing consumes this yet.</b> The reference hands the pile to the combat results screen,
-    /// which adds each item's <c>Experience</c> into the party's share and then clears it
-    /// (<c>RunEvent.cpp:19688</c> and <c>:19842</c>). That screen is not ported, so the pile
-    /// accumulates and is only observable here — a missing reader, not a defect in what is staged.
+    /// <b>The post-combat path merges this pile.</b> The reference hands the pile to the combat
+    /// results screen, which adds each item's <c>Experience</c> into the party's share and then
+    /// clears it (<c>RunEvent.cpp:19688</c> and <c>:19842</c>). This port's <c>SettleCombat</c>
+    /// merges the pile with the fallen monsters' loot and clears it; see
+    /// <c>CombatAftermath.AddStaged</c>.
     /// </para>
     /// </remarks>
     public List<ItemInstance> StagedCombatTreasure { get; } = [];
 
     /// <summary>Money staged alongside <see cref="StagedCombatTreasure"/>.</summary>
-    public Purse StagedCombatMoney { get; } = new(MoneyRules.Default);
+    /// <remarks>
+    /// A <see cref="Purse"/> rather than a <c>MONEY_SACK</c> so the design's own coin table
+    /// decides which denominations exist; constructed with <see cref="Money"/> in the constructor.
+    /// </remarks>
+    public Purse StagedCombatMoney { get; }
 
     /// <summary>
     /// The design's global attributes, which its scripts read and write
@@ -2130,6 +2136,11 @@ public sealed class Game
 
         if (result != CombatResult.Win)
         {
+            // A staged reward belongs to this fight. Clearing it here stops a lost or fled fight
+            // from paying out in a later one; the reference deletes the treasure event with the
+            // results screen.
+            StagedCombatTreasure.Clear();
+            StagedCombatMoney.Clear();
             RestoreFled();
             return new CombatSpoils(result, 0, [], []);
         }
@@ -2137,6 +2148,11 @@ public sealed class Game
         var (items, money) = CombatAftermath.Loot(
             session.Combatants, id => design.Item(id),
             noMonsterTreasure: combat?.NoMonsterTreasure != 0);
+
+        // A COMBAT_TREASURE before the fight is part of the spoils, not a separate screen.
+        CombatAftermath.AddStaged(items, money, StagedCombatTreasure, StagedCombatMoney);
+        StagedCombatTreasure.Clear();
+        StagedCombatMoney.Clear();
 
         int experience = CombatAftermath.ExperienceFor(
             session.Combatants, ExperienceWorth,
@@ -2271,7 +2287,7 @@ public sealed class Game
     /// <remarks>
     /// <b>Appends rather than replaces</b>, so several such events before one fight accumulate —
     /// which is how a design gives a multi-stage encounter one shared reward. Nothing clears the
-    /// pile here, because the screen that would is not ported.
+    /// pile here; <c>SettleCombat</c> merges it into the spoils.
     /// </remarks>
     private void StageCombatTreasure(TreasureEvent staged)
     {
@@ -2877,9 +2893,10 @@ public sealed class Game
     /// </summary>
     /// <returns>Whether anything changed and the screen should be redrawn.</returns>
     /// <remarks>
-    /// <b>Only the rest screen uses this so far.</b> The reference also drives spell-effect expiry
-    /// and the auto-heal timer through it, by way of <c>PARTY::ProcessTimeSensitiveData</c> — that
-    /// is what REST's healing and spell memorisation hang off, and it is not ported.
+    /// <b>Only the rest screen uses this so far.</b> Time-dependent effects are handled where the
+    /// clock advances: <c>PartyTime.Advance</c> runs through <c>Runner.ProcessTime</c> and covers
+    /// spell expiry, the rest tally and the auto-heal. This method only advances the runner's rest
+    /// clock.
     /// </remarks>
     public bool Cycle()
     {

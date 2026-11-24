@@ -398,9 +398,10 @@ public sealed class Combatant : ISpellSubject
     /// Whether this combatant can see through invisibility (<c>GetAdjDetectingInvisible</c>).
     /// </summary>
     /// <remarks>
-    /// This and the three flags below stand in for special abilities, which are not ported. They
-    /// default to off, which makes every target visible — the permissive choice, and the one that
-    /// keeps a fight running rather than silently refusing every ranged attack.
+    /// These four flags are the combat-visible subset of the special-ability data; the general
+    /// special-ability system is ported separately. They default to off, which makes every target
+    /// visible — the permissive choice, and the one that keeps a fight running rather than
+    /// silently refusing every ranged attack.
     /// </remarks>
     public bool DetectsInvisible { get; set; }
 

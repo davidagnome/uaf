@@ -33,12 +33,13 @@ public readonly record struct PlacedAt(int X, int Y)
 /// earlier one.
 /// </para>
 /// <para>
-/// <b>Monsters are not placed here, and cannot be yet.</b> Under <c>newMonsterArrangement</c> —
-/// which is defined (<c>Combatants.h:67</c>) — the monster branch of <c>determineInitCombatPos</c>
-/// is commented out entirely (<c>Combatants.cpp:2197</c>). Monsters go through
-/// <c>MonsterPlacementCallback</c>, a ~350-line turtle-graphics interpreter driven by the design's
-/// own <c>CombatPlacement</c> GPDL script, which calls <c>$MonsterPlacement("16FbPV500E")</c> and
-/// friends. That needs the GPDL VM plus two builtins. See docs/PORTING-PLAN.md §11.
+/// <b>Monsters are not placed here.</b> Under <c>newMonsterArrangement</c> — which is defined
+/// (<c>Combatants.h:67</c>) — the monster branch of <c>determineInitCombatPos</c> is commented out
+/// entirely (<c>Combatants.cpp:2197</c>). Monsters go through <c>MonsterPlacementCallback</c>, a
+/// ~350-line turtle-graphics interpreter driven by the design's own <c>CombatPlacement</c> GPDL
+/// script, which calls <c>$MonsterPlacement("16FbPV500E")</c> and friends. The port supplies that
+/// path through <see cref="CombatPlacementScript"/> and <see cref="MonsterArrangement"/>; this
+/// class handles the party half.
 /// </para>
 /// </remarks>
 public static class CombatPlacement

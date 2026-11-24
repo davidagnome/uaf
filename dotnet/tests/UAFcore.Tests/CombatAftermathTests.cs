@@ -1,3 +1,4 @@
+using UAF.Rules;
 using UAF.Serialization;
 using UAFcore;
 
@@ -77,6 +78,51 @@ public class CombatAftermathTests
                                               partyNeverDies: true);
 
         Assert.Equal(CombatResult.Flee, result);
+    }
+
+    [Fact]
+    public void A_staged_combat_treasure_pile_joins_the_spoils()
+    {
+        // COMBAT_TREASURE stages into its own pile before the fight. The results screen merges
+        // that pile with the fallen monsters' loot; without this the reward is never paid out.
+        var items = new List<ItemInstance>();
+        var money = new List<MoneySack>();
+        var staged = new Purse(MoneyRules.Default);
+        staged.Add(ItemClass.Gold, 5);
+        staged.AddGem(new GemType(7, 50));
+
+        CombatAftermath.AddStaged(items, money, [Carried("sword")], staged);
+
+        Assert.Equal("sword", Assert.Single(items).ItemId);
+        var sack = Assert.Single(money);
+        Assert.Equal(5, sack.Coins[2]);          // platinum, electrum, gold
+        Assert.Single(sack.Gems);
+    }
+
+    [Fact]
+    public void An_empty_staged_purse_adds_no_money()
+    {
+        var items = new List<ItemInstance>();
+        var money = new List<MoneySack>();
+
+        CombatAftermath.AddStaged(items, money, [], new Purse(MoneyRules.Default));
+
+        Assert.Empty(items);
+        Assert.Empty(money);
+    }
+
+    [Fact]
+    public void A_staged_pile_merges_with_fallen_monsters_loot()
+    {
+        var fallen = CombatAftermath.Loot([Monster(1)], _ => Item());
+        var staged = new Purse(MoneyRules.Default);
+        staged.Add(ItemClass.Copper, 3);
+
+        CombatAftermath.AddStaged(fallen.Items, fallen.Money, [Carried("ring")], staged);
+
+        Assert.Equal("ring", Assert.Single(fallen.Items).ItemId);
+        Assert.Single(fallen.Money);
+        Assert.Equal(3, fallen.Money[0].Coins[4]); // platinum, electrum, gold, silver, copper
     }
 
     // ---- experience ----------------------------------------------------------------------------

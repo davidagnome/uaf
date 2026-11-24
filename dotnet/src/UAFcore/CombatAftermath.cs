@@ -1,3 +1,4 @@
+using UAF.Rules;
 using UAF.Serialization;
 
 namespace UAFcore;
@@ -234,6 +235,32 @@ public static class CombatAftermath
         return new MoneySack(coins,
                              [.. all.SelectMany(p => p.Gems)],
                              [.. all.SelectMany(p => p.Jewelry)]);
+    }
+
+    /// <summary>
+    /// Adds a <c>COMBAT_TREASURE</c> pile staged before the fight to the results pile
+    /// (<c>RunEvent.cpp:19688</c>, <c>:19842</c>).
+    /// </summary>
+    /// <remarks>
+    /// <b>The pile is separate from the fallen monsters' loot.</b> A design stages a reward by
+    /// putting a <c>COMBAT_TREASURE</c> before the combat; the results screen adds its items and
+    /// money, counts the items' experience, and then clears the stage. This helper is the merge
+    /// half, kept pure so the arithmetic is testable without a live fight.
+    /// </remarks>
+    public static void AddStaged(List<ItemInstance> items, List<MoneySack> money,
+                                 IEnumerable<ItemInstance> stagedItems, Purse stagedMoney)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(money);
+        ArgumentNullException.ThrowIfNull(stagedItems);
+        ArgumentNullException.ThrowIfNull(stagedMoney);
+
+        items.AddRange(stagedItems);
+
+        if (!stagedMoney.IsEmpty)
+        {
+            money.Add(stagedMoney.ToRecord());
+        }
     }
 
     /// <summary>

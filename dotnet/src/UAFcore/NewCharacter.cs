@@ -224,8 +224,8 @@ public static class NewCharacter
     /// <c>GameRules.cpp:2076</c>).
     /// </summary>
     /// <param name="rolledAge">
-    /// What the race's age dice gave. Passed in because <c>DICEPLUS::Roll</c> is not ported — see
-    /// the remarks on this class.
+    /// What the race's age dice gave. Passed in so the caller supplies the race's roll; see the
+    /// remarks on this class.
     /// </param>
     /// <remarks>
     /// <b>The floor only applies when it is positive.</b> <c>START_AGE</c> is design

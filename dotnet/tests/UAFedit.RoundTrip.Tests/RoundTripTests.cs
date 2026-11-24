@@ -144,9 +144,10 @@ public class RoundTripTests(ITestOutputHelper output)
     /// structure that became null, a list that came back shorter.
     /// </para>
     /// <para>
-    /// A design the writers refuse outright is not exercised here — <c>DefaultDesign</c> at
-    /// 0.915025 is refused on all four of its writable files, each with a reason, and the sweep
-    /// above is where that is recorded.
+    /// Some files a writer refuses are skipped here and reported by the sweep — <c>DefaultDesign</c>
+    /// at 0.915025 still refuses <c>baseclass.dat</c> (Bcd1), <c>classes.dat</c> (CL1),
+    /// <c>races.dat</c> (RaceV1) and <c>Level000.lvl</c> (numeric legacy event keys), each with a
+    /// reason.
     /// </para>
     /// </remarks>
     [Theory]

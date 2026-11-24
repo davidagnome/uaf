@@ -43,7 +43,8 @@ public static class CombatSetup
     /// </summary>
     /// <param name="program">
     /// The turtle program. Defaults to the built-in one for the distance and facing; a design's
-    /// own <c>CombatPlacement</c> script would supply this instead once GPDL can run it.
+    /// own <c>CombatPlacement</c> script supplies it through <see cref="CombatPlacementScript"/>
+    /// when one exists.
     /// </param>
     public static CombatSetupResult Begin(Map level, IReadOnlyList<WallSetSlot> wallSets,
                                           int levelX, int levelY, Facing facing,

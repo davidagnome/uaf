@@ -490,7 +490,7 @@ public sealed class CombatSession
             // The three unit-picking modes hand the cursor to the player, who names each target in
             // turn (COMBAT_SPELL_AIM_MENU_DATA). A computer-run caster has no such menu, so it
             // takes what it can reach in the order the combatant list holds -- the reference's AI
-            // path for this is Forth and is not ported.
+            // path for this is the design's Forth script, which is not wired here yet.
             if (actor.IsAuto)
             {
                 targets = [.. AutoPick(actor, targeting, setup).Select(i => combatants[i])];
@@ -828,10 +828,11 @@ public sealed class CombatSession
     /// What a computer-run caster targets when the mode would need a menu.
     /// </summary>
     /// <remarks>
-    /// <b>Not the reference's rule</b> — its monster casting runs the design's Forth script, which
-    /// is unported. This takes reachable combatants in list order, respecting the spell's friend
-    /// and enemy flags and every limit the selection enforces, so a monster casting is at least
-    /// legal rather than arbitrary. Replace it when the Forth VM lands.
+    /// <b>Not the reference's rule</b> — its monster casting asks the design's Forth script for
+    /// targets. The Forth VM is ported, but that script seam is not wired into spell casting yet,
+    /// so this takes reachable combatants in list order, respecting the spell's friend and enemy
+    /// flags and every limit the selection enforces. A monster casting is therefore at least legal
+    /// rather than arbitrary. Replace it when the target-selection script is wired.
     /// </remarks>
     private List<int> AutoPick(Combatant actor, SpellTargeting targeting,
                                SpellTargetingSetup setup)

@@ -28,11 +28,12 @@ public sealed record CorpusDesign(string Name, string Root, bool IsTracked)
 /// (<c>UAFcore.Tests/GameScriptHostRosterTests.cs</c>).
 /// </para>
 /// <para>
-/// <b><c>DefaultDesign</c> is deliberately in the list even though it cannot be written.</b> It is
-/// committed to the repository, so it always runs, and what it proves is the other half of the
-/// claim: that a design the port <i>cannot</i> save is refused with a reason rather than silently
-/// mangled. Without it a checkout lacking <c>reference/</c> would run nothing at all and report a
-/// green suite, which is the failure mode this file is written to avoid.
+/// <b><c>DefaultDesign</c> is deliberately in the list even though four of its files cannot be
+/// written.</b> It is committed to the repository, so it always runs, and what it proves is the
+/// other half of the claim: that a design the port <i>cannot</i> fully save is refused with a
+/// reason rather than silently mangled. The files it does write are compared field by field.
+/// Without it a checkout lacking <c>reference/</c> would run nothing at all and report a green
+/// suite, which is the failure mode this file is written to avoid.
 /// </para>
 /// </remarks>
 public static class DesignCorpus

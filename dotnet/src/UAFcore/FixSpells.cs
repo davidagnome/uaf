@@ -73,13 +73,13 @@ public static class FixSpells
     /// <param name="wantsFixing">
     /// Whether this character wants this spell. <see cref="WantsFixing"/> is the engine's own
     /// answer and the right thing to pass; the parameter exists because a design's
-    /// <c>FIX_CHARACTER</c> script can override it, and the scripting layer is not ported.
+    /// <c>FIX_CHARACTER</c> script can override it, and injecting it keeps the rule testable.
     /// </param>
     /// <param name="cast">
-    /// Invokes the spell (<c>CHARACTER::CastSpell</c>). <b>Injected for the same reason</b> — the
-    /// spell resolution layer is not ported. <b>It must consume the caster's memorised copy in the
-    /// <see cref="FixEnvironment.Encamp"/> case</b>, because that is what eventually leaves a
-    /// spell with no caster and ends the loop.
+    /// Invokes the spell (<c>CHARACTER::CastSpell</c>). <b>Injected so the decision is testable</b>;
+    /// the engine's spell resolution is the production caller. <b>It must consume the caster's
+    /// memorised copy in the <see cref="FixEnvironment.Encamp"/> case</b>, because that is what
+    /// eventually leaves a spell with no caster and ends the loop.
     /// </param>
     /// <param name="bishop">
     /// Supplies the temple's caster (<c>Party.cpp:3898</c>), called at most once and only when a

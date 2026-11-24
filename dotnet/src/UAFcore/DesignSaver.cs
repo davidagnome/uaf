@@ -19,10 +19,9 @@ namespace UAFcore;
 /// would either discard their edits or need them merged back. The design folder is a path.
 /// </para>
 /// <para>
-/// <b>Three of a design's files, not all of them.</b> Levels, <c>game.dat</c> and
-/// <c>specialAbilities.txt</c> are not written here — the first two because no pane edits them
-/// yet, the last because it is a text format with no writer at all. See docs/PORTING-PLAN.md
-/// section 7 Phase 5.
+/// <b>Every file kind the editor can save has a method here</b>: the databases, <c>game.dat</c>,
+/// levels, and both special-ability shapes. The editor decides which are dirty; this class only
+/// writes. See <c>MainWindowViewModel</c> for the orchestration.
 /// </para>
 /// </remarks>
 public static class DesignSaver
