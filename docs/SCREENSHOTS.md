@@ -66,6 +66,17 @@ For every capture:
 Anything that looks like a defect is one until explained. "The tests pass" is not a rebuttal; the
 point of this pass is to catch what the tests cannot.
 
+## Comparing two captures
+
+```bash
+python3 tools/compare-screenshots.py port.png reference.png --out diff.png
+```
+
+It reports mean absolute channel difference and the fraction of visibly changed pixels, and fails
+above the configured thresholds. The defaults are loose enough for different font rasterizers and
+platform compositing; tighten them only when both captures came from the same machine and build.
+The `--out` image makes the disagreement inspectable instead of a single number.
+
 ## Reference captures
 
 There is still no automated comparison against the C++ build's screenshots. That is QA-02: capture
