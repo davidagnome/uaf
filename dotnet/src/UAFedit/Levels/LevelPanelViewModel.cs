@@ -75,6 +75,7 @@ public sealed partial class LevelPanelViewModel : ObservableObject
 
             WallSlots = new WallSlotsViewModel(model!, Palette);
             Zones = new ZonesViewModel(model!, Palette);
+            StepEvents = new StepEventsViewModel(level.StepEvents, OnStepEventsChanged);
             originalLevel = level;
             currentLevel = level;
         }
@@ -111,6 +112,9 @@ public sealed partial class LevelPanelViewModel : ObservableObject
 
     /// <summary>The level's zone table, or null when the file could not be read.</summary>
     public ZonesViewModel? Zones { get; private set; }
+
+    /// <summary>The level's step-event table, or null when the file could not be read.</summary>
+    public StepEventsViewModel? StepEvents { get; private set; }
 
     /// <summary>Whether there is a map to draw.</summary>
     public bool HasMap => Model is not null;
@@ -265,6 +269,17 @@ public sealed partial class LevelPanelViewModel : ObservableObject
                  recordUndo: true);
     }
 
+    private void OnStepEventsChanged()
+    {
+        if (currentLevel is not { } level || StepEvents is null)
+        {
+            return;
+        }
+
+        SetLevel(level with { StepEvents = StepEvents.ToModels() }, recordUndo: true,
+                 reloadStepEvents: false);
+    }
+
     /// <summary>Reverts the last map edit.</summary>
     [RelayCommand]
     private void Undo()
@@ -300,7 +315,8 @@ public sealed partial class LevelPanelViewModel : ObservableObject
         NotifyEditState();
     }
 
-    private void SetLevel(LevelFile level, bool recordUndo, bool clearRedo = true)
+    private void SetLevel(LevelFile level, bool recordUndo, bool clearRedo = true,
+                          bool reloadStepEvents = true)
     {
         if (currentLevel is null)
         {
@@ -327,12 +343,17 @@ public sealed partial class LevelPanelViewModel : ObservableObject
 
         WallSlots = new WallSlotsViewModel(model!, Palette);
         Zones = new ZonesViewModel(model!, Palette);
+        if (reloadStepEvents)
+        {
+            StepEvents?.Load(level.StepEvents);
+        }
 
         OnPropertyChanged(nameof(Model));
         OnPropertyChanged(nameof(EffectiveModel));
         OnPropertyChanged(nameof(HasMap));
         OnPropertyChanged(nameof(WallSlots));
         OnPropertyChanged(nameof(Zones));
+        OnPropertyChanged(nameof(StepEvents));
         OnPropertyChanged(nameof(SelectionDescription));
         NotifyEditState();
     }

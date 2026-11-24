@@ -120,6 +120,31 @@ public class LevelEditTests : IDisposable
     }
 
     [Fact]
+    public void A_step_event_edit_updates_the_level_snapshot()
+    {
+        using var design = OpenTemplate();
+        var panel = Panel(design);
+        var table = panel.StepEvents!;
+        if (table.Steps.Count == 0)
+        {
+            return;
+        }
+
+        var row = table.Steps[0];
+        row.StepCount = 2;
+        row.EventId = 42;
+        row.ZoneMask = 3;
+        row.Name = "trap";
+
+        Assert.True(panel.IsDirty);
+        var stored = panel.EditedLevel!.StepEvents[0];
+        Assert.Equal(2, stored.StepCount);
+        Assert.Equal(42u, stored.Event);
+        Assert.Equal(3, stored.ZoneMask);
+        Assert.Equal("trap", stored.Name);
+    }
+
+    [Fact]
     public void The_levels_menu_reports_the_edited_level()
     {
         using var design = OpenTemplate();
