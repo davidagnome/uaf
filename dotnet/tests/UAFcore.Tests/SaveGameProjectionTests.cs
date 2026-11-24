@@ -80,6 +80,36 @@ public class SaveGameProjectionTests : IDisposable
     }
 
     [Fact]
+    public void A_dropped_item_is_written_and_read_back()
+    {
+        // DROP mutates the level's cell contents, which are part of the savegame tail. A drop that
+        // vanished on save would be the exact silent loss the projection tests exist to catch.
+        using var design = Open();
+        if (design is null)
+        {
+            return;
+        }
+
+        var game = new Game(design);
+        var dropped = new ItemInstance(0, "Long Sword", 0, Inventory.NotReady,
+                                       Quantity: 1, Identified: 1, Charges: 0, Cursed: 0, Paid: 0);
+        game.DropItemOnFloor(dropped);
+
+        var save = SaveGameProjection.From(game);
+        var level = save.Tail.Levels[game.LevelIndex];
+        Assert.NotNull(level.Contents);
+        Assert.Contains(CellContents.ItemsAt(level.Contents!, game.X, game.Y),
+                        i => i.ItemId == "Long Sword");
+
+        var restarted = new Game(design);
+        restarted.LoadFrom(save);
+
+        Assert.Contains(CellContents.ItemsAt(restarted.FloorContents(game.LevelIndex),
+                                             game.X, game.Y),
+                        i => i.ItemId == "Long Sword");
+    }
+
+    [Fact]
     public void The_clock_splits_and_rejoins()
     {
         // Days are 1-based and the split has to be reversible, or every save shifts the calendar

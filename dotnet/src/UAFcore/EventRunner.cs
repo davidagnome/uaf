@@ -165,6 +165,7 @@ public sealed class EventRunner
         SaveMessage = null;
         Typing = null;
         TriesLeft = 0;
+        pendingIdentify = null;
 
         return gameEvent switch
         {
@@ -479,6 +480,16 @@ public sealed class EventRunner
     /// Casts the named spell for the active character; set by the host. Returns why it did not.
     /// </summary>
     public Func<string, CastRefusal>? CastSpell { get; set; }
+
+    /// <summary>
+    /// Casts an item's spell outside combat (<c>CAST_NON_COMBAT_SPELL_MENU_DATA</c>).
+    /// </summary>
+    /// <remarks>
+    /// <b>Not the same call as <see cref="CastSpell"/>.</b> An item's spell need not be memorised,
+    /// so the book check is bypassed; the charge was spent by the inventory screen before this
+    /// runs. A spell that needs target selection still opens the picker.
+    /// </remarks>
+    public Func<string, CastRefusal>? CastItemSpell { get; set; }
 
     private (string Label, int Shortcut)[]? castParent;
 
@@ -826,6 +837,9 @@ public sealed class EventRunner
 
     /// <summary>Whether the active character could meet a price; set by the host.</summary>
     public Func<int, bool>? CanAfford { get; set; }
+
+    /// <summary>Pays a price from the active character or the party pool; set by the host.</summary>
+    public Action<int>? PayCost { get; set; }
 
     /// <summary>
     /// <c>BUY_SHOP_ITEMS_DATA</c> (<c>RunEvent.cpp:11085</c>) — the shop's shelf.
@@ -1564,6 +1578,11 @@ public sealed class EventRunner
     /// <summary>Applies a change the inventory screen made; set by the host.</summary>
     public Action<ItemList>? ApplyItemChange { get; set; }
 
+    /// <summary>
+    /// Puts a dropped item on the floor; set by the host, which owns the level's cell contents.
+    /// </summary>
+    public Action<ItemInstance>? DropItem { get; set; }
+
     /// <summary>The rows on the inventory screen, or null when it is not open.</summary>
     public IReadOnlyList<InventoryRow>? InventoryRows { get; private set; }
 
@@ -1796,6 +1815,58 @@ public sealed class EventRunner
                 return EventStep.Running;
             }
 
+            case InventoryCommand.Identify:
+            {
+                // A shop's service only. The reference runs the character's IDENTIFY scripts
+                // first and then charges; the script half belongs with the hook work, and the
+                // shop's own service is what this command exists for.
+                if (Current is not ShopEvent shop
+                    || shop.CanIdentify == 0
+                    || ActiveCharacterItems?.Invoke() is not { } carried)
+                {
+                    return EventStep.Running;
+                }
+
+                var page = InventoryPageRows;
+                int row = InventoryRowIndex;
+                if (row < 0 || row >= page.Count)
+                {
+                    return EventStep.Running;
+                }
+
+                int at = page[row].Index;
+                if (at < 0 || at >= carried.Items.Count
+                    || Inventory.IsMoney(carried.Items[at].ItemId))
+                {
+                    return EventStep.Running;
+                }
+
+                int price = shop.CostToIdentify;
+                if (price <= 0)
+                {
+                    MarkIdentified(at);
+                    return EventStep.Running;
+                }
+
+                if (CanAfford?.Invoke(price) == false)
+                {
+                    ShowText("THE COST OF IDENTIFICATION IS "
+                             + $"{price} {SellCurrencyName?.Invoke() ?? "GOLD"}\r\n"
+                             + "YOU DO NOT HAVE ENOUGH");
+                    return EventStep.Running;
+                }
+
+                pendingIdentify = (at, price);
+                Menu.Reset();
+                SetupFixedMenu(lastAnchors, null, MenuOrientation.Horizontal,
+                               ("YES", 0), ("NO", 0));
+                escapeSelects = 1;
+                Menu.SetCurrentItem(1);
+                ShowText($"IDENTIFICATION WILL COST {price} "
+                         + $"{SellCurrencyName?.Invoke() ?? "GOLD"}, PAY IT?");
+                return EventStep.Running;
+            }
+
             case InventoryCommand.Examine:
             {
                 if (ExamineItem is null || ActiveCharacterItems?.Invoke() is not { } holding)
@@ -1826,6 +1897,69 @@ public sealed class EventRunner
                 {
                     InventoryRows = Inventory.Rows(afterExamine, ItemNames);
                     PopulateInventoryForm();
+                }
+
+                return EventStep.Running;
+            }
+
+            case InventoryCommand.Use:
+            {
+                if (ActiveCharacterItems?.Invoke() is not { } carried)
+                {
+                    return EventStep.Running;
+                }
+
+                var page = InventoryPageRows;
+                int row = InventoryRowIndex;
+                if (row < 0 || row >= page.Count)
+                {
+                    return EventStep.Running;
+                }
+
+                int at = page[row].Index;
+                if (at < 0 || at >= carried.Items.Count)
+                {
+                    return EventStep.Running;
+                }
+
+                var used = carried.Items[at];
+                if (ItemDatabase?.Invoke(used.ItemId) is not { } record
+                    || !Inventory.CanUse(used, record))
+                {
+                    return EventStep.Running;
+                }
+
+                // The reference spends a charge before it knows whether the item does anything,
+                // and leaves the item in the pack at zero.
+                var spent = new List<ItemInstance>(carried.Items)
+                {
+                    [at] = used with { Charges = Math.Max(0, used.Charges - 1) },
+                };
+                var afterUse = carried with { Items = spent };
+                ApplyItemChange?.Invoke(afterUse);
+                InventoryRows = Inventory.Rows(afterUse, ItemNames);
+                PopulateInventoryForm();
+
+                if (!string.IsNullOrEmpty(record.Names.SpellId)
+                    && record.Names.SpellId != "*")
+                {
+                    LastCast = CastItemSpell?.Invoke(record.Names.SpellId)
+                               ?? CastRefusal.UnknownSpell;
+
+                    // An item spell that names its own targets opens the same picker as a
+                    // memorised cast; the charge has already been spent either way.
+                    if (LastCast == CastRefusal.NeedsTargets)
+                    {
+                        return OpenAiming(record.Names.SpellId);
+                    }
+
+                    return EventStep.Running;
+                }
+
+                if (record.Tail.UseEvent != 0
+                    && IsValidEvent?.Invoke(record.Tail.UseEvent) != false)
+                {
+                    return EventStep.To(record.Tail.UseEvent);
                 }
 
                 return EventStep.Running;
@@ -1901,6 +2035,50 @@ public sealed class EventRunner
                 pendingSale = (at, Shopping.SellPrice(offered, priced, shop.BuybackPercentage));
 
                 return AskToSell(pendingSale.Value.Price);
+            }
+
+            case InventoryCommand.Drop:
+            {
+                if (ActiveCharacterItems?.Invoke() is not { } carried || DropItem is null)
+                {
+                    return EventStep.Running;
+                }
+
+                var page = InventoryPageRows;
+                int row = InventoryRowIndex;
+                if (row < 0 || row >= page.Count)
+                {
+                    return EventStep.Running;
+                }
+
+                int at = page[row].Index;
+                if (at < 0 || at >= carried.Items.Count)
+                {
+                    return EventStep.Running;
+                }
+
+                var dropped = carried.Items[at];
+
+                // A worn item stays on; money goes through its own quantity prompt. The rest
+                // obey the one record flag all four ways out of the party share.
+                if (Inventory.IsMoney(dropped.ItemId)
+                    || Inventory.IsReady(dropped)
+                    || ItemDatabase is null
+                    || !InventoryBundles.CanLeaveTheParty(dropped, ItemDatabase))
+                {
+                    return EventStep.Running;
+                }
+
+                DropItem(dropped);
+
+                var remaining = new List<ItemInstance>(carried.Items);
+                remaining.RemoveAt(at);
+
+                var afterDrop = carried with { Items = remaining };
+                ApplyItemChange?.Invoke(afterDrop);
+                InventoryRows = Inventory.Rows(afterDrop, ItemNames);
+                PopulateInventoryForm();
+                return EventStep.Running;
             }
 
             case InventoryCommand.Deposit:
@@ -2080,6 +2258,65 @@ public sealed class EventRunner
 
         PopulateInventoryForm();
         return EventStep.Running;
+    }
+
+    /// <summary>The identification waiting on a yes/no, as a row index and the price.</summary>
+    private (int Row, int Price)? pendingIdentify;
+
+    /// <summary>Whether the shop's identify offer is up.</summary>
+    public bool IdentifyOpen => pendingIdentify is not null;
+
+    /// <summary>Answers the shop's identification offer.</summary>
+    /// <remarks>
+    /// <b>NO is not a refusal of the item, only of the price.</b> The inventory comes back with
+    /// the item still unidentified; the player can try again. YES deducts nothing unless the host
+    /// confirms the purse can still meet the price, because the screen was raised before any other
+    /// action and a menu cannot spend money.
+    /// </remarks>
+    private EventStep AnswerIdentify()
+    {
+        var offer = pendingIdentify!.Value;
+        pendingIdentify = null;
+
+        if (Menu.ActiveItem == 0)
+        {
+            if (CanAfford?.Invoke(offer.Price) == true)
+            {
+                PayCost?.Invoke(offer.Price);
+                MarkIdentified(offer.Row);
+            }
+            else
+            {
+                ShowText("YOU DO NOT HAVE ENOUGH");
+            }
+        }
+
+        Menu.Reset();
+        SetupFixedMenu(lastAnchors, null, MenuOrientation.Horizontal, Inventory.Menu);
+        escapeSelects = (int)InventoryCommand.Exit;
+
+        PopulateInventoryForm();
+        return EventStep.Running;
+    }
+
+    /// <summary>Marks one carried item identified and redraws the screen.</summary>
+    private void MarkIdentified(int row)
+    {
+        if (ActiveCharacterItems?.Invoke() is not { } carried
+            || row < 0 || row >= carried.Items.Count)
+        {
+            return;
+        }
+
+        var items = new List<ItemInstance>(carried.Items)
+        {
+            [row] = carried.Items[row] with { Identified = 1 },
+        };
+
+        var after = carried with { Items = items };
+        ApplyItemChange?.Invoke(after);
+        InventoryRows = Inventory.Rows(after, ItemNames);
+        PopulateInventoryForm();
     }
 
     /// <summary>
@@ -5338,6 +5575,12 @@ public sealed class EventRunner
         if (pendingTrade is not null)
         {
             return AnswerTrade();
+        }
+
+        // The shop's identify offer sits over the inventory too.
+        if (pendingIdentify is not null)
+        {
+            return AnswerIdentify();
         }
 
         // The inventory replaces the current event's menu, so it answers before the event does.

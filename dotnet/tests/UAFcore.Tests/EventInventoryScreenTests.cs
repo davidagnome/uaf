@@ -123,6 +123,201 @@ public class EventInventoryScreenTests
     private static ItemInstance Bundle(int key, int quantity) =>
         new(key, "Arrows", 0, Inventory.NotReady, quantity, 1, 0, 0, 0);
 
+    /// <summary>A usable item — a potion that needs no ready slot, or a wand that does.</summary>
+    private static ItemRecord Usable(string spellId = "", uint useEvent = 0,
+                                     uint readied = 0, int usage = 1, int canLeave = 1) =>
+        new(new ItemNames(0, spellId, "", "", "", "", ""), null, null,
+            new ItemScalars("", 0, 0, 0, 0, 0, 0, 1),
+            new ItemCombat(readied, 0, 0, 0, 0, 0, 0, 0, 0.0, 0, 0),
+            new ItemTail(0, usage, 0, [], 0, useEvent, 0, "", "", 0, 0, null, 0, canLeave,
+                         new SpecabBlock([], [], []), []));
+
+    /// <summary>A potion in the pack: usable, and its record says it need not be readied.</summary>
+    private static (EventRunner Runner, Func<ItemList?> Held) Using(
+        ItemList carried, ItemRecord record, Action<string>? cast = null,
+        Action<ItemInstance>? dropped = null)
+    {
+        ItemList? held = carried;
+        var runner = new EventRunner
+        {
+            PageSize = Page,
+            IsValidEvent = _ => true,
+            ItemDatabase = _ => record,
+            ActiveCharacterItems = () => held,
+            ApplyItemChange = changed => held = changed,
+            CastItemSpell = spellId =>
+            {
+                cast?.Invoke(spellId);
+                return CastRefusal.None;
+            },
+            DropItem = dropped is null ? null : item => dropped(item),
+        };
+        runner.Begin(Vault(), Font(), Box, Anchors);
+        return (runner, () => held);
+    }
+
+    private static EventStep ChooseStep(EventRunner runner, int item)
+    {
+        int count = runner.Menu.Count;
+        int steps = count == 0 ? 0 : ((item - runner.Menu.ActiveItem) % count + count) % count;
+
+        for (int i = 0; i < steps; i++)
+        {
+            runner.Handle(InputEvent.KeyDown(VirtualKey.Right));
+        }
+        return runner.Handle(InputEvent.KeyDown(VirtualKey.Return));
+    }
+
+    /// <summary>USE spends a charge and invokes the item's spell.</summary>
+    [Fact]
+    public void Use_spends_a_charge_and_casts_the_items_spell()
+    {
+        var potion = new ItemInstance(0, "Potion", 0, Inventory.NotReady, 1, 1, 1, 0, 0);
+        var casts = new List<string>();
+        var (runner, held) = Using(Carrying(potion),
+                                   Usable("Cure Light Wounds", readied: ReadiedLocation.Cannot),
+                                   cast: casts.Add);
+
+        Choose(runner, VaultItems);
+        Choose(runner, (int)InventoryCommand.Use);
+
+        Assert.Equal(["Cure Light Wounds"], casts);
+        Assert.Equal(0, held()!.Items[0].Charges);
+        Assert.Null(runner.Unimplemented);
+    }
+
+    /// <summary>USE of an item with a use-event chains to that event.</summary>
+    [Fact]
+    public void Use_of_a_use_event_chains_to_it()
+    {
+        var wand = new ItemInstance(0, "Wand", 0, ReadiedLocation.Fingers, 1, 1, 1, 0, 0);
+        var (runner, _) = Using(Carrying(wand),
+                                Usable("", useEvent: 77, readied: ReadiedLocation.Fingers));
+
+        Choose(runner, VaultItems);
+        var step = ChooseStep(runner, (int)InventoryCommand.Use);
+
+        Assert.Equal(EventStepKind.Chain, step.Kind);
+        Assert.Equal(77u, step.ChainTo);
+    }
+
+    /// <summary>USE is refused for an item whose record does not call it usable.</summary>
+    [Fact]
+    public void Use_is_refused_for_an_unusable_item()
+    {
+        var rock = new ItemInstance(0, "Rock", 0, Inventory.NotReady, 1, 1, 1, 0, 0);
+        var (runner, held) = Using(Carrying(rock),
+                                   Usable("Cure Light Wounds", usage: 0,
+                                          readied: ReadiedLocation.Cannot));
+
+        Choose(runner, VaultItems);
+        Choose(runner, (int)InventoryCommand.Use);
+
+        Assert.Null(runner.Unimplemented);
+        Assert.Equal(1, held()!.Items[0].Charges);
+    }
+
+    /// <summary>USE is refused for a worn item with no charges left.</summary>
+    [Fact]
+    public void Use_is_refused_for_a_spent_charge()
+    {
+        var wand = new ItemInstance(0, "Wand", 0, ReadiedLocation.Fingers, 1, 1, 0, 0, 0);
+        var (runner, held) = Using(Carrying(wand),
+                                   Usable("Cure Light Wounds", readied: ReadiedLocation.Fingers));
+
+        Choose(runner, VaultItems);
+        Choose(runner, (int)InventoryCommand.Use);
+
+        Assert.Equal(0, held()!.Items[0].Charges);
+    }
+
+    /// <summary>DROP takes the whole stack out of the pack and puts it on the floor.</summary>
+    [Fact]
+    public void Drop_moves_the_whole_stack_to_the_floor()
+    {
+        var rock = new ItemInstance(0, "Rock", 0, Inventory.NotReady, 4, 1, 0, 0, 0);
+        var dropped = new List<ItemInstance>();
+        var (runner, held) = Using(Carrying(rock), Usable(), dropped: dropped.Add);
+
+        Choose(runner, VaultItems);
+        Choose(runner, (int)InventoryCommand.Drop);
+
+        Assert.Equal(["Rock"], dropped.Select(i => i.ItemId));
+        Assert.Equal(4, dropped[0].Quantity);
+        Assert.Empty(held()!.Items);
+        Assert.Null(runner.Unimplemented);
+    }
+
+    /// <summary>DROP refuses an item that is being worn.</summary>
+    [Fact]
+    public void Drop_refuses_a_readied_item()
+    {
+        var ring = new ItemInstance(0, "Ring", 0, ReadiedLocation.Fingers, 1, 1, 0, 0, 0);
+        var dropped = new List<ItemInstance>();
+        var (runner, held) = Using(Carrying(ring),
+                                   Usable(readied: ReadiedLocation.Fingers),
+                                   dropped: dropped.Add);
+
+        Choose(runner, VaultItems);
+        Choose(runner, (int)InventoryCommand.Drop);
+
+        Assert.Empty(dropped);
+        Assert.Single(held()!.Items);
+    }
+
+    /// <summary>DROP refuses an item whose record forbids leaving the party.</summary>
+    [Fact]
+    public void Drop_refuses_an_untradeable_item()
+    {
+        var rock = new ItemInstance(0, "Rock", 0, Inventory.NotReady, 1, 1, 0, 0, 0);
+        var dropped = new List<ItemInstance>();
+        var (runner, held) = Using(Carrying(rock), Usable(canLeave: 0), dropped: dropped.Add);
+
+        Choose(runner, VaultItems);
+        Choose(runner, (int)InventoryCommand.Drop);
+
+        Assert.Empty(dropped);
+        Assert.Single(held()!.Items);
+    }
+
+    /// <summary>Money is not dropped as an ordinary item; the reference asks for a quantity.</summary>
+    [Fact]
+    public void Drop_ignores_money()
+    {
+        var gem = new ItemInstance(0, "_$GEM$_", 0, Inventory.NotReady, 1, 1, 0, 0, 0);
+        var dropped = new List<ItemInstance>();
+        var (runner, held) = Using(Carrying(gem), Usable(), dropped: dropped.Add);
+
+        Choose(runner, VaultItems);
+        Choose(runner, (int)InventoryCommand.Drop);
+
+        Assert.Empty(dropped);
+        Assert.Single(held()!.Items);
+    }
+
+    /// <summary>Without a floor to drop onto the command does nothing.</summary>
+    [Fact]
+    public void Drop_without_a_host_does_nothing()
+    {
+        var rock = new ItemInstance(0, "Rock", 0, Inventory.NotReady, 1, 1, 0, 0, 0);
+        ItemList? held = Carrying(rock);
+        var runner = new EventRunner
+        {
+            PageSize = Page,
+            IsValidEvent = _ => true,
+            ItemDatabase = _ => Usable(),
+            ActiveCharacterItems = () => held,
+            ApplyItemChange = changed => held = changed,
+        };
+        runner.Begin(Vault(), Font(), Box, Anchors);
+
+        Choose(runner, VaultItems);
+        Choose(runner, (int)InventoryCommand.Drop);
+
+        Assert.Single(held!.Items);
+        Assert.Null(runner.Unimplemented);
+    }
+
     private static ItemRecord? Bundles(string id) =>
         new(new ItemNames(0, "", "", "", "", "", ""), null, null,
             new ItemScalars("", 0, 0, 0, 0, 0, BundleQty: 20, 0),
@@ -246,6 +441,114 @@ public class EventInventoryScreenTests
 
     /// <summary>The shop's menu, whose ITEMS entry the inventory opens from.</summary>
     private const int ShopItems = 1;
+
+    /// <summary>A shop that identifies items, with the inventory over it.</summary>
+    private static (EventRunner Runner, Func<ItemList?> Held, List<int> Paid) Identifying(
+        ItemList carried, int cost, int canIdentify = 1, bool canPay = true)
+    {
+        ItemList? held = carried;
+        var paid = new List<int>();
+
+        var shop = new ShopEvent(Base with { EventType = (int)UAF.Serialization.EventType.ShopEvent },
+                                 0, 0, cost, 0, canIdentify, 0, 0, 0,
+                                 new ItemList([], new ReadyItems([])));
+
+        var runner = new EventRunner
+        {
+            PageSize = Page,
+            IsValidEvent = _ => true,
+            ItemDatabase = _ => Usable(),
+            ActiveCharacterItems = () => held,
+            ApplyItemChange = changed => held = changed,
+            SellCurrencyName = () => "GOLD",
+            CanAfford = _ => canPay,
+            PayCost = paid.Add,
+        };
+        runner.Begin(shop, Font(), Box, Anchors);
+        return (runner, () => held, paid);
+    }
+
+    /// <summary>IDENTIFY is free when the shop charges nothing, and marks the item.</summary>
+    [Fact]
+    public void Identify_free_marks_the_item()
+    {
+        var rock = new ItemInstance(0, "Rock", 0, Inventory.NotReady, 1, 0, 0, 0, 0);
+        var (runner, held, paid) = Identifying(Carrying(rock), cost: 0);
+        Choose(runner, ShopItems);
+
+        Choose(runner, (int)InventoryCommand.Identify);
+
+        Assert.Equal(1, held()!.Items[0].Identified);
+        Assert.Empty(paid);
+        Assert.Equal("READY", Labels(runner)[0]);
+    }
+
+    /// <summary>IDENTIFY asks first, and YES pays and marks.</summary>
+    [Fact]
+    public void Identify_paid_asks_and_yes_pays()
+    {
+        var rock = new ItemInstance(0, "Rock", 0, Inventory.NotReady, 1, 0, 0, 0, 0);
+        var (runner, held, paid) = Identifying(Carrying(rock), cost: 25);
+        Choose(runner, ShopItems);
+
+        Choose(runner, (int)InventoryCommand.Identify);
+
+        Assert.True(runner.IdentifyOpen);
+        Assert.Equal(["YES", "NO"], Labels(runner));
+
+        Choose(runner, 0);
+
+        Assert.False(runner.IdentifyOpen);
+        Assert.Equal([25], paid);
+        Assert.Equal(1, held()!.Items[0].Identified);
+        Assert.Equal("READY", Labels(runner)[0]);
+    }
+
+    /// <summary>NO leaves the item unidentified and pays nothing.</summary>
+    [Fact]
+    public void Identify_paid_can_be_declined()
+    {
+        var rock = new ItemInstance(0, "Rock", 0, Inventory.NotReady, 1, 0, 0, 0, 0);
+        var (runner, held, paid) = Identifying(Carrying(rock), cost: 25);
+        Choose(runner, ShopItems);
+
+        Choose(runner, (int)InventoryCommand.Identify);
+        Choose(runner, 1);
+
+        Assert.False(runner.IdentifyOpen);
+        Assert.Empty(paid);
+        Assert.Equal(0, held()!.Items[0].Identified);
+        Assert.Equal("READY", Labels(runner)[0]);
+    }
+
+    /// <summary>A purse that cannot meet the price never offers.</summary>
+    [Fact]
+    public void Identify_without_enough_money_says_so()
+    {
+        var rock = new ItemInstance(0, "Rock", 0, Inventory.NotReady, 1, 0, 0, 0, 0);
+        var (runner, held, paid) = Identifying(Carrying(rock), cost: 25, canPay: false);
+        Choose(runner, ShopItems);
+
+        Choose(runner, (int)InventoryCommand.Identify);
+
+        Assert.False(runner.IdentifyOpen);
+        Assert.Empty(paid);
+        Assert.Equal(0, held()!.Items[0].Identified);
+    }
+
+    /// <summary>IDENTIFY over a vault does nothing — it is a shop's command.</summary>
+    [Fact]
+    public void Identify_outside_a_shop_does_nothing()
+    {
+        var rock = new ItemInstance(0, "Rock", 0, Inventory.NotReady, 1, 0, 0, 0, 0);
+        var (runner, held) = Using(Carrying(rock), Usable());
+        Choose(runner, VaultItems);
+
+        Choose(runner, (int)InventoryCommand.Identify);
+
+        Assert.Equal(0, held()!.Items[0].Identified);
+        Assert.Null(runner.Unimplemented);
+    }
 
     /// <summary>
     /// SELL puts up an offer rather than selling, and YES completes it.
@@ -749,20 +1052,6 @@ public class EventInventoryScreenTests
         Assert.Equal(Ring, applied!.Items[Page].ReadyLocation);
         Assert.All(applied.Items.Take(Page),
                    i => Assert.Equal(Inventory.NotReady, i.ReadyLocation));
-    }
-
-    [Fact]
-    public void The_commands_this_port_has_not_built_are_named()
-    {
-        // This test moves as the screen fills in -- it named TRADE until that one landed. USE
-        // needs the item's use-event chain, so it should outlast the rest.
-        var runner = Started(Carrying(Item("Long Sword")));
-        Choose(runner, VaultItems);
-
-        Choose(runner, (int)InventoryCommand.Use);
-
-        Assert.True(runner.InventoryOpen);
-        Assert.Contains("USE", runner.Unimplemented);
     }
 
     [Fact]

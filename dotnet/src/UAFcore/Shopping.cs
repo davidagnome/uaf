@@ -352,7 +352,7 @@ public static class Shopping
     /// buys out of the common purse until it runs dry and then quietly starts spending the active
     /// character's own. See <see cref="EventWhoPays.CanPay"/>, which is the same two-sided test.
     /// </remarks>
-    private static bool CanAfford(Character buyer, Party party, ItemClass currency, int cost)
+    public static bool CanAfford(Character buyer, Party party, ItemClass currency, int cost)
     {
         if (cost <= 0)
         {
@@ -364,7 +364,7 @@ public static class Shopping
     }
 
     /// <summary><c>CHARACTER::payForItem</c> (<c>Char.cpp:6758</c>), coins only.</summary>
-    private static void Pay(Character buyer, Party party, ItemClass currency, int cost)
+    public static void Pay(Character buyer, Party party, ItemClass currency, int cost)
     {
         if (cost <= 0)
         {

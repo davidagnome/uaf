@@ -96,9 +96,10 @@ public sealed record InventoryRow(string Ready, int Quantity, int Cost, string N
 /// commands behind it range from a one-line toggle to a whole trade negotiation.
 /// </para>
 /// <para>
-/// <b>What runs so far: READY, NEXT, PREV and EXIT.</b> The other ten each need machinery this
-/// port does not have — the trade partner picker, the shop's price list, the scribe rules — and
-/// are named rather than silently doing nothing.
+/// <b>What runs:</b> READY, USE, TRADE, DROP, DEPOSIT, HALVE, JOIN, SELL, ID ITEM, EXAMINE,
+/// NEXT, PREV and EXIT. The second EXAMINE is the special-item list the reference shares this
+/// screen with; it has no rows here until that list is wired. The menu still leaves entries lit
+/// and lets the command guard itself; graying them is PL-26.
 /// </para>
 /// </remarks>
 public static class Inventory
@@ -135,6 +136,41 @@ public static class Inventory
 
     /// <summary>Whether a carried item is being worn.</summary>
     public static bool IsReady(ItemInstance item) => SlotOf(item) != NotReady;
+
+    /// <summary>
+    /// <c>USAGE_usable</c> (<c>Items.h:755</c>) — bit 0 of the record's usage flags.
+    /// </summary>
+    public const int UsageUsable = 0x01;
+
+    /// <summary>
+    /// Whether an item's record says it can be used (<c>ITEM_DATA_TYPE::GetItemUsable</c>,
+    /// <c>Items.cpp:5861</c>).
+    /// </summary>
+    public static bool IsUsable(ItemRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        return (record.Tail.UsageFlags & UsageUsable) != 0;
+    }
+
+    /// <summary>
+    /// Whether USE is offered for this row (<c>ITEMS_MENU_DATA::OnUpdateUI</c>,
+    /// <c>RunEvent.cpp:8567</c>).
+    /// </summary>
+    /// <remarks>
+    /// <b>A usable item must be worn, unless its record says it cannot be worn.</b> A potion is
+    /// usable from the pack because its <c>Location_Readied</c> is <c>CANNOT</c>; a wand has to be
+    /// readied first. The reference disables USE for a zero-charge charged item from 0.690 on; the
+    /// port applies the same rule because every design it can load is in that range.
+    /// </remarks>
+    public static bool CanUse(ItemInstance item, ItemRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(record);
+
+        return IsUsable(record)
+               && (IsReady(item) || record.Combat.LocationReadied == ReadiedLocation.Cannot)
+               && item.Charges > 0;
+    }
 
     /// <summary>
     /// The slot an item's <b>database record</b> says it is worn in, converted with the database's
@@ -409,6 +445,9 @@ public static class Inventory
 
     /// <summary>Whether a command is one this port runs rather than merely names.</summary>
     public static bool Runs(InventoryCommand command) => command
-        is InventoryCommand.Ready or InventoryCommand.Next or InventoryCommand.Prev
+        is InventoryCommand.Ready or InventoryCommand.Use or InventoryCommand.Trade
+        or InventoryCommand.Drop or InventoryCommand.Deposit or InventoryCommand.Halve
+        or InventoryCommand.Join or InventoryCommand.Sell or InventoryCommand.Identify
+        or InventoryCommand.Examine or InventoryCommand.Next or InventoryCommand.Prev
         or InventoryCommand.Exit;
 }

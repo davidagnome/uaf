@@ -165,7 +165,7 @@ project honest:
 | Port commits | 398 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean except `tools/release.sh` (adds editor packaging) | `git status` |
 | C# source | ~112,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,660 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
+| Test suite | **5,674 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
 | CI | `.NET` and `Oracle (C++ reference build)` both green at HEAD | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish` | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -185,6 +185,7 @@ baseline; no commit after that date is required to start.
 | **Phase 3 — media** | Software framebuffer/blitter, fonts, PNG, audio/MIDI, SDL presentation, movie player abstraction | 399 media tests; headless drivers |
 | **Phase 4 — engine** | Playable: design picker, level walk, events, combat with spells/AI, town services, camp (11/12), party menu (12/12), save/load, character creation; **26 event types exercised by the corpus; 3 types inert, none used by a shipped design** | `UAFcore.Tests`, `EventTypeCoverageTests`, manual runs |
 | **Combat treasure** | `COMBAT_TREASURE` staged before a fight now merges into the post-combat spoils (items, money and item XP), and the stage clears on win, loss or flight | `CombatAftermathTests`, `Game.SettleCombat` |
+| **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **Phase 5 — editor** | Shell, inspector, level/map view, event editor, six database editors, settings, cross-reference, save/new; reference editor loads a port-saved design | `UAFedit.*.Tests`, `UAFedit.Oracle.Tests` |
 | **Phase 6 — FRUA importer** | End-to-end on `HEIRS`, `TUTORIAL`, `SL4-FATH`; oracle diff harness green; monster/NPC/class improvements over reference | `FruaImportOracleDiffTests`, `FruaImportLoadsTests` |
 | **Phase 7 — packaging** | Case-insensitive assets, self-contained publish, Windows/macOS/Linux packaging, migration guide, window scaling | `tools/release.sh`, `out/publish` |
@@ -265,9 +266,9 @@ should not invent a byte-level conversion for it; instead:
 
 | ID | Gap | Conf. | P | Size | Depends | Acceptance |
 |---|---|---|---|---|---|---|
-| **PL-01** | Inventory `USE` | Confirmed | P0 | M | scripts | A potion/scroll/wand is used, charges/consumption correct, effect resolves; test |
-| **PL-02** | Inventory `DROP` | Confirmed | P0 | M | mutable cell contents | Item lands in the level's cell contents, survives save/load, matches reference |
-| **PL-03** | Inventory `IDENTIFY` | Confirmed | P0 | S | shop service | Identify reveals the item as the reference does |
+| **PL-01** | ~~Inventory `USE`~~ — **done 2026-11-23**: item spell or use-event, charge spent first | — | — | — | — | `EventInventoryScreenTests` |
+| **PL-02** | ~~Inventory `DROP`~~ — **done 2026-11-23** for ordinary items, including live floor contents and save/load; money's quantity prompt remains | — | — | — | — | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
+| **PL-03** | ~~Inventory `IDENTIFY`~~ — **done 2026-11-23** for the shop's free/paid service; the character `IDENTIFY` script hook remains | — | — | — | — | `EventInventoryScreenTests` |
 | **PL-04** | Camp `QUIT` | Confirmed | P0 | S | — | Confirm + return to design picker/desktop; save prompt; test |
 | **PL-05** | Combat `SPEED` (game-speed presentation control) | Confirmed | P1 | S | — | Changes automatic speed as reference; menu state correct; may be waived as a presentation setting |
 | **PL-06** | Combat spell aim for `SelectedByCount`, `TouchedTargets`, `SelectByHitDice` | Confirmed | P0 | M | — | Each mode picks the right combatants; visual test |
@@ -289,6 +290,7 @@ should not invent a byte-level conversion for it; instead:
 | **PL-22** | Small rule/hook completions: `WhoPays` encumbrance, `WhoTries` `Attempt`, inventory class check/ready hooks, training thief/spell recalcs, rolled-character constitution, `SPELL_CASTER_LEVEL`, `CertainProbability`, current-event picture, `LogicBlock.ProcessLBInput` | Confirmed | P2 | M | — | Grouped test; each names its reference line |
 | **PL-23** | Save/load full-state audit; combat state if the reference supports it | Verify | P0 | M | — | Fixpoint save/load for every corpus design; no lost field |
 | **PL-24** | Performance: 60 fps target at 4K scaling and low memory | Verify | P0 | M | — | Benchmark suite; frame budget documented; no regression gate |
+| **PL-26** | Inventory polish: gray the command entries for the selected row (`ITEMS_MENU_DATA::OnUpdateUI`), the money-drop quantity prompt, and the character `IDENTIFY` script hook | Confirmed | P2 | S | — | A worn item grays DROP, a spent wand grays USE, money opens the quantity prompt, `IDENTIFY` scripts run |
 
 **Approach notes.** PL-01/02/03 are the same screen and should be one work item with three
 commands. `DROP` is the expensive one because it needs the mutable `CELL_LEVEL_CONTENTS` table that
@@ -424,7 +426,7 @@ player/editor, **4–6 months**. The ranges are honest; the editor is the variab
 | Milestone | Scope | Exit criterion | Duration |
 |---|---|---|---|
 | **M0 — Truth, archive, baseline** | QA-08, QA-01, QA-07 (start), RE-01, commit working tree, tag baseline | `docs/PLAN.md` live; old plan archived; status matrix committed; CI green | 2–4 days |
-| **M1 — Player 0.9** | PL-01..06, PL-23, PL-24, SR-03, QA-02/03/04, MD-07 | Scripted corpus playthrough: no `[not implemented]` for corpus events; 60 fps; visual suite reviewed; 0.9 artifacts built | 8–10 weeks |
+| **M1 — Player 0.9** | PL-04..06, PL-23, PL-24, SR-03, QA-02/03/04, MD-07 | Scripted corpus playthrough: no `[not implemented]` for corpus events; 60 fps; visual suite reviewed; 0.9 artifacts built | 8–10 weeks |
 | **M2 — Editor 0.95** | ED-01..08, ED-10..13, SR-02, SR-09, IM-01/04/05, QA-03 editor | New design → edit map/events/DBs → validate → save → reference editor opens → playtest; undo/redo; modern template | 12–16 weeks (overlap M1) |
 | **M3 — Media/platform** | MD-01..06, PL-08/11/12/14/15/16/17/18 as scheduled, IM-02/03 | Video plays; FRUA music plays; outdoor combat; DPI/input; 3-OS QA matrix | 8–12 weeks (overlap) |
 | **M4 — Release 1.0** | RE-02..10, docs, beta, signing, release checklist | Signed/notarized artifacts; no P0 open; beta feedback triaged; docs current | 4–6 weeks |
@@ -518,7 +520,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,660 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,674 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |
@@ -697,9 +699,9 @@ mostly unblock the rest.
    summary needs `GetAdjSkillValue(Skill_Turn)`, the `SA_Turn` integer table and per-monster
    `TURN_DATA`. Schedule it with the skill computation (PL-22); the application half is already
    written.
-7. **Inventory USE/DROP/IDENTIFY** (PL-01..03): make cell contents mutable first, then the three
-   commands; test a potion, a drop, and an identify. (The combat-treasure merge, PL-25, is already
-   done and tested.)
+7. **Inventory** — **done 2026-11-23** (PL-01..03): USE, DROP and IDENTIFY run against the live
+   party; DROP persists through the savegame tail. Remaining polish (menu gray states, money-drop
+   quantity, `IDENTIFY` scripts) is PL-26.
 8. **Camp QUIT** (PL-04) and **combat SPEED** (PL-05): small, visible, closes the last menu holes.
 9. **Write the five missing event writers** (SR-01): use the readers and `Export(JWriter&)`; one
    synthetic fixture per type.

@@ -60,11 +60,11 @@ public static class SaveGameProjection
     /// training hall event, so refusing to save inside an event would mean never saving at all.
     /// </para>
     /// <para>
-    /// <b>The tail is written empty, and empty is correct.</b> Its seven <c>Save</c>/<c>Restore</c>
+    /// <b>Most of the tail is empty, and empty is correct.</b> Its seven <c>Save</c>/<c>Restore</c>
     /// pairs carry the attributes gameplay <i>changed</i>, with the design supplying the rest on
     /// load — so a port that has not yet mutated a spell's or a monster's attributes writes
-    /// nothing there and loses nothing. The one place where "not ported" and "correct" coincide,
-    /// and it holds only until something starts changing those lists.
+    /// nothing there and loses nothing. The exceptions are the two the engine now mutates: the
+    /// staged combat treasure and each level's cell contents; see <see cref="TailFor"/>.
     /// </para>
     /// </remarks>
     public static SaveGame From(Game game)
@@ -85,8 +85,45 @@ public static class SaveGameProjection
             game.World.SpecialItemRecords(),
             game.World.KeyRecords(),
             game.Vaults.ToRecords(),
-            EmptyTail,
+            TailFor(game),
             Body: null!);
+    }
+
+    /// <summary>The tail a running game writes: staged combat treasure and every level's floor.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Most of the tail is still empty, and empty is correct.</b> The seven <c>Save</c>/<c>Restore</c>
+    /// pairs carry the attributes gameplay <i>changed</i>, with the design supplying the rest on
+    /// load — a port that has not yet mutated a spell's or a monster's attributes writes nothing
+    /// there and loses nothing. The exceptions are the two the engine now mutates: the staged
+    /// combat treasure and each level's cell contents.
+    /// </para>
+    /// <para>
+    /// <b>The level list is exactly 255 entries</b>; the writer refuses any other count. A level
+    /// the design does not define still gets an entry, with the design's overrides (if any) and
+    /// whatever the live floor holds.
+    /// </para>
+    /// </remarks>
+    private static SaveGameTail TailFor(Game game)
+    {
+        var levels = new SavedLevelStats[EventTriggerFlags.MaxLevels];
+
+        for (int i = 0; i < levels.Length; i++)
+        {
+            levels[i] = new SavedLevelStats(
+                [],
+                LevelStatsVersion,
+                new WallOverrides([]),
+                game.FloorContents(i));
+        }
+
+        return new SaveGameTail(
+            ActiveSpells: [], Spells: [], GlobalAttributes: [],
+            CombatTreasure: new CombatTreasureData(
+                new ItemList([.. game.StagedCombatTreasure], ReadyItems.Empty),
+                game.StagedCombatMoney.ToRecord()),
+            Levels: levels,
+            Keys: [], SpecialItems: [], Items: [], Monsters: []);
     }
 
     /// <summary><c>LEVEL_STATS_VERSION</c> (<c>GlobalData.h:596</c>).</summary>
@@ -96,30 +133,6 @@ public static class SaveGameProjection
     /// Writing 0 instead would be a smaller file the reference reads as a much older save.
     /// </remarks>
     private const int LevelStatsVersion = 2;
-
-    /// <summary>
-    /// Nothing after the vaults — see <see cref="From"/> for why that is not a loss.
-    /// </summary>
-    /// <remarks>
-    /// <b>"Empty" is not the same as "absent" in three places here.</b> The level list is exactly
-    /// 255 entries whatever the design holds, a <c>READY_ITEMS</c> is exactly 12 slots, and a
-    /// <c>MONEY_SACK</c> is exactly 10 coins — all three are compile-time counts the reference
-    /// never writes, so a short list silently truncates the record. The writer refuses rather
-    /// than allowing it, which is how each of these was caught here rather than in a file.
-    /// </remarks>
-    private static SaveGameTail EmptyTail { get; } = new(
-        ActiveSpells: [], Spells: [], GlobalAttributes: [],
-        CombatTreasure: new CombatTreasureData(
-            new ItemList([], ReadyItems.Empty),
-            new MoneySack(new int[MonsterLeafReaders.MaxCoinTypes], [], [])),
-        Levels:
-        [
-            .. Enumerable.Repeat(
-                new SavedLevelStats([], LevelStatsVersion,
-                                    new WallOverrides([]), new CellLevelContents([])),
-                EventTriggerFlags.MaxLevels),
-        ],
-        Keys: [], SpecialItems: [], Items: [], Monsters: []);
 
     /// <summary>
     /// The <c>PARTY</c> scalars.
@@ -198,7 +211,7 @@ public static class SaveGameProjection
             Status = (int)member.Status,
             Morale = member.Morale,
             Money = member.Purse.ToRecord(),
-            Items = new ItemList([.. member.Items], member.Record.Items.Ready),
+            Items = new ItemList([.. member.Items], member.Ready),
             Attributes = [.. member.Attributes.Saveable],
             BaseclassStats = [.. member.Baseclasses.Select(b => StatsFor(member, b))],
         };

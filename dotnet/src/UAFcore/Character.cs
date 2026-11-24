@@ -81,6 +81,7 @@ public sealed class Character : ISpellSubject
         }
         Purse = Purse.FromRecord(record.Money, money);
         Items = [.. record.Items.Items];
+        Ready = record.Items.Ready;
         SpellAdjustments = [.. record.SpellAdjustments];
         SkillAdjustments = [.. record.SkillAdjustments];
         Status = (CharacterStatus)record.Status;
@@ -294,6 +295,30 @@ public sealed class Character : ISpellSubject
 
     /// <summary>What the character carries.</summary>
     public List<ItemInstance> Items { get; }
+
+    /// <summary>
+    /// Which item occupies each equipment slot (<c>READY_ITEMS</c>).
+    /// </summary>
+    /// <remarks>
+    /// <b>Live state, not the record's copy.</b> READY in the inventory changes a carried item's
+    /// <c>ReadyLocation</c> and the slot table together; the record's own table is only the state
+    /// the character was read with, so a projection that kept using it would forget every readying
+    /// done during play.
+    /// </remarks>
+    public ReadyItems Ready { get; set; }
+
+    /// <summary>The character's pack as the inventory screen takes it.</summary>
+    public ItemList Carried => new(Items, Ready);
+
+    /// <summary>Replaces the pack and the slot table together.</summary>
+    public void ApplyItems(ItemList items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+
+        Items.Clear();
+        Items.AddRange(items.Items);
+        Ready = items.Ready;
+    }
 
     /// <summary>
     /// Spellcasting adjustments, which scripts add to and take away from

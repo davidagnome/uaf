@@ -302,6 +302,12 @@ public sealed class Game
             : [];
 
         Runner.CastSpell = spellId =>
+            CastNonCombat(spellId, Party.Active is { } who
+                                     && who.Book.Find(spellId) is { Memorized: > 0 });
+
+        Runner.CastItemSpell = spellId => CastNonCombat(spellId, memorized: true);
+
+        CastRefusal CastNonCombat(string spellId, bool memorized)
         {
             if (Party.Active is not { } who)
             {
@@ -309,8 +315,7 @@ public sealed class Game
             }
 
             var record = design.Spell(spellId);
-            var plan = NonCombatCast.Plan(who, Party.Members, record,
-                                          who.Book.Find(spellId) is { Memorized: > 0 });
+            var plan = NonCombatCast.Plan(who, Party.Members, record, memorized);
 
             if (plan.NeedsSelection)
             {
@@ -326,7 +331,7 @@ public sealed class Game
                               NextActiveSpellKey, Minutes, castingLevel: plan.CasterLevel);
 
             return CastRefusal.None;
-        };
+        }
 
         Runner.BeginAiming = spellId =>
         {
@@ -390,9 +395,27 @@ public sealed class Game
 
         // The design's moneyData.GetWeight(): how many coins make a unit of encumbrance.
         Runner.CanAfford = cost =>
-            Party.Active is { } who
-            && (Party.MoneyPooled != 0 && Party.Pooled.HaveEnough(Money.BaseType, cost)
-                || who.Purse.HaveEnough(Money.BaseType, cost));
+            Party.Active is { } who && Shopping.CanAfford(who, Party, Money.BaseType, cost);
+
+        Runner.PayCost = cost =>
+        {
+            if (Party.Active is { } who)
+            {
+                Shopping.Pay(who, Party, Money.BaseType, cost);
+            }
+        };
+
+        // The inventory screen's three pieces of live state. The character owns the pack; the
+        // runner only edits the copy it is handed.
+        Runner.ActiveCharacterItems = () => Party.Active?.Carried;
+        Runner.ApplyItemChange = changed =>
+        {
+            if (Party.Active is { } who)
+            {
+                who.ApplyItems(changed);
+            }
+        };
+        Runner.DropItem = DropItemOnFloor;
 
         // EXAMINE runs the item's own scripts, so it needs the design's script table and the
         // active character's record -- neither of which the runner has.
@@ -903,6 +926,50 @@ public sealed class Game
 
     /// <summary>Which level is loaded.</summary>
     public int LevelIndex { get; private set; }
+
+    /// <summary>
+    /// What is lying on the floor of each level, keyed by level index.
+    /// </summary>
+    /// <remarks>
+    /// <b>Lazy and mutable.</b> A level starts with the design's <c>CELL_LEVEL_CONTENTS</c>; DROP
+    /// adds to a copy held here, and the savegame projection writes the copy. Clearing a level
+    /// reload does not clear the cache — a drop on the level you are standing on must survive a
+    /// teleport away and back.
+    /// </remarks>
+    private readonly Dictionary<int, CellLevelContents> floorContents = [];
+
+    /// <summary>The floor contents of one level, seeded from the design on first use.</summary>
+    public CellLevelContents FloorContents(int levelIndex)
+    {
+        if (!floorContents.TryGetValue(levelIndex, out var contents))
+        {
+            contents = design.Globals.Levels?.Levels.TryGetValue((uint)levelIndex, out var stats)
+                       == true
+                ? stats.Contents ?? new CellLevelContents([])
+                : new CellLevelContents([]);
+
+            floorContents[levelIndex] = contents;
+        }
+
+        return contents;
+    }
+
+    /// <summary>Puts a dropped item on the current square.</summary>
+    /// <remarks>
+    /// The runner owns the inventory list; this owns the map. A drop is the whole stack, matching
+    /// the reference's <c>delCharacterItem(charIndex, GetItemQty)</c>.
+    /// </remarks>
+    public void DropItemOnFloor(ItemInstance item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        var contents = CellContents.Add(FloorContents(LevelIndex), X, Y, ToCellItem(item));
+        floorContents[LevelIndex] = contents;
+    }
+
+    private static CellItem ToCellItem(ItemInstance item) =>
+        new(item.ItemId, item.Charges, item.Quantity, item.Identified, item.Paid,
+            Type: 0, Cursed: item.Cursed);
 
     /// <summary>The adventuring party.</summary>
     /// <remarks>
@@ -1612,6 +1679,23 @@ public sealed class Game
         Visited = VisitedCells.FromRecords(save.Visited);
         Clearances = BlockageClearances.FromRecords(save.Blockages);
         Vaults = GlobalVaults.FromRecords(save.Vaults, Money);
+
+        // The live floor and the staged combat treasure are the two tail structures the engine
+        // mutates, so they are the two it restores. A level the save carries no contents for
+        // falls back to the design on first use.
+        floorContents.Clear();
+        for (int i = 0; i < save.Tail.Levels.Count; i++)
+        {
+            if (save.Tail.Levels[i].Contents is { } contents)
+            {
+                floorContents[i] = contents;
+            }
+        }
+
+        StagedCombatTreasure.Clear();
+        StagedCombatTreasure.AddRange(save.Tail.CombatTreasure.Items.Items);
+        StagedCombatMoney.Clear();
+        StagedCombatMoney.Add(Purse.FromRecord(save.Tail.CombatTreasure.Money, Money));
 
         // Nothing is on screen after a load: the event stack is not saved, so there is nothing to
         // resume into. See SaveGameProjection.From.

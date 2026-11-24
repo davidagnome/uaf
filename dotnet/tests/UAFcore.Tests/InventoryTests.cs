@@ -404,15 +404,12 @@ public class InventoryTests
     }
 
     [Fact]
-    public void Four_of_the_fourteen_commands_run()
+    public void Every_command_but_the_special_item_examine_runs()
     {
-        Assert.True(Inventory.Runs(InventoryCommand.Ready));
-        Assert.True(Inventory.Runs(InventoryCommand.Next));
-        Assert.True(Inventory.Runs(InventoryCommand.Prev));
-        Assert.True(Inventory.Runs(InventoryCommand.Exit));
-
-        Assert.False(Inventory.Runs(InventoryCommand.Trade));
-        Assert.False(Inventory.Runs(InventoryCommand.Sell));
-        Assert.False(Inventory.Runs(InventoryCommand.Identify));
+        foreach (var command in Enum.GetValues<InventoryCommand>())
+        {
+            Assert.Equal(command != InventoryCommand.ExamineSpecial,
+                         Inventory.Runs(command));
+        }
     }
 }

@@ -132,7 +132,7 @@ public sealed class GameLogicBlockHost(Game game, IReadOnlyDictionary<string, in
         var text = new StringBuilder();
         for (int i = 0; i < party.Count; i++)
         {
-            foreach (var item in party.Members[i].Record.Items.Items)
+            foreach (var item in party.Members[i].Items)
             {
                 text.Append('{').Append(item.ItemId).Append('[')
                     .Append(i.ToString(CultureInfo.InvariantCulture)).Append("]}");
