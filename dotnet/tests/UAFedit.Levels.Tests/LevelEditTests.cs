@@ -96,6 +96,30 @@ public class LevelEditTests : IDisposable
     }
 
     [Fact]
+    public void Zone_and_backdrop_paints_update_the_cell_and_undo()
+    {
+        using var design = OpenTemplate();
+        var panel = Panel(design);
+
+        panel.SelectedCell = new MapPoint(3, 3);
+        panel.SelectedZone = 7;
+        panel.SelectedSide = Facing.West;
+        panel.SelectedBackground = 4;
+
+        panel.PaintZoneCommand.Execute(null);
+        panel.PaintBackgroundCommand.Execute(null);
+
+        int index = (3 * panel.Model!.Width) + 3;
+        Assert.Equal(7, panel.EditedLevel!.Cells[index].Zone);
+        Assert.Equal(4, panel.EditedLevel.Cells[index].WestBg);
+
+        panel.UndoCommand.Execute(null);
+        panel.UndoCommand.Execute(null);
+
+        Assert.False(panel.IsDirty);
+    }
+
+    [Fact]
     public void The_levels_menu_reports_the_edited_level()
     {
         using var design = OpenTemplate();

@@ -165,7 +165,7 @@ project honest:
 | Port commits | 398 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean except `tools/release.sh` (adds editor packaging) | `git status` |
 | C# source | ~112,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,692 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
+| Test suite | **5,693 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
 | CI | `.NET` and `Oracle (C++ reference build)` both green at HEAD | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish` | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -529,7 +529,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,692 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,693 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |

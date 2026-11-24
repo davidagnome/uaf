@@ -46,6 +46,43 @@ public static class LevelEdits
         return level with { Cells = cells };
     }
 
+    /// <summary>Paints a cell's zone index.</summary>
+    public static LevelFile PaintZone(LevelFile level, int x, int y, int zone)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        int index = Index(level, x, y);
+
+        var cells = level.Cells.ToList();
+        cells[index] = cells[index] with { Zone = (byte)Math.Clamp(zone, 0, byte.MaxValue) };
+        return level with { Cells = cells };
+    }
+
+    /// <summary>Paints one side's backdrop slot.</summary>
+    /// <remarks>
+    /// Backgrounds are stored in compass order, unlike walls and blockages — see
+    /// <see cref="AreaMapCell"/> — so this switch is deliberately not the slot permutation.
+    /// </remarks>
+    public static LevelFile PaintBackground(LevelFile level, int x, int y, Facing side,
+                                            int background)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        int index = Index(level, x, y);
+
+        var cells = level.Cells.ToList();
+        var cell = cells[index];
+        byte value = (byte)Math.Clamp(background, 0, byte.MaxValue);
+
+        cells[index] = side switch
+        {
+            Facing.North => cell with { NorthBg = value },
+            Facing.East => cell with { EastBg = value },
+            Facing.South => cell with { SouthBg = value },
+            _ => cell with { WestBg = value },
+        };
+
+        return level with { Cells = cells };
+    }
+
     private static int Index(LevelFile level, int x, int y)
     {
         if (x < 0 || x >= level.Width || y < 0 || y >= level.Height)

@@ -195,6 +195,14 @@ public sealed partial class LevelPanelViewModel : ObservableObject
     [ObservableProperty]
     private BlockageType selectedBlockage = BlockageType.Open;
 
+    /// <summary>The zone index the paint tool writes.</summary>
+    [ObservableProperty]
+    private int selectedZone = 1;
+
+    /// <summary>The backdrop slot the paint tool writes.</summary>
+    [ObservableProperty]
+    private int selectedBackground = 1;
+
     /// <summary>Whether the open level has edits that are not on disk.</summary>
     public bool IsDirty => currentLevel is not null && !ReferenceEquals(currentLevel, originalLevel);
 
@@ -228,6 +236,32 @@ public sealed partial class LevelPanelViewModel : ObservableObject
         }
 
         SetLevel(LevelEdits.PaintBlockage(level, point.X, point.Y, SelectedSide, SelectedBlockage),
+                 recordUndo: true);
+    }
+
+    /// <summary>Paints the selected square's zone with <see cref="SelectedZone"/>.</summary>
+    [RelayCommand]
+    private void PaintZone()
+    {
+        if (currentLevel is not { } level || SelectedCell is not { } point)
+        {
+            return;
+        }
+
+        SetLevel(LevelEdits.PaintZone(level, point.X, point.Y, SelectedZone), recordUndo: true);
+    }
+
+    /// <summary>Paints the selected side's backdrop with <see cref="SelectedBackground"/>.</summary>
+    [RelayCommand]
+    private void PaintBackground()
+    {
+        if (currentLevel is not { } level || SelectedCell is not { } point)
+        {
+            return;
+        }
+
+        SetLevel(LevelEdits.PaintBackground(level, point.X, point.Y, SelectedSide,
+                                            SelectedBackground),
                  recordUndo: true);
     }
 

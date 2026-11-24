@@ -116,6 +116,18 @@
               <Button Content="Redo" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" />
             </StackPanel>
 
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8"
+                        Margin="0,0,0,6">
+              <TextBlock Text="Zone" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding SelectedZone}" Minimum="0" Maximum="255"
+                             Increment="1" ShowButtonSpinner="False" Width="80" />
+              <Button Content="Paint zone" Command="{Binding PaintZoneCommand}" />
+              <TextBlock Text="Backdrop" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding SelectedBackground}" Minimum="0" Maximum="255"
+                             Increment="1" ShowButtonSpinner="False" Width="80" />
+              <Button Content="Paint backdrop" Command="{Binding PaintBackgroundCommand}" />
+            </StackPanel>
+
             <Border DockPanel.Dock="Bottom" Padding="2,6,2,0">
               <TextBlock Text="{Binding SelectionDescription}" FontSize="11"
                          TextTrimming="CharacterEllipsis" />
