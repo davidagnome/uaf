@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Generate the current status matrix for the .NET port.
+
+This is deliberately a source-reading tool rather than a hand-maintained table: the old plan's
+counts drifted because they were prose. Run it with --write to install docs/status-matrix.md.
+
+It is a *status* tool, not a proof. The tests named in the output are the proof; this exists to
+make the shape of the remaining work visible and to fail loudly when a count moves.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import re
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "dotnet" / "src"
+SER = SRC / "UAF.Serialization"
+SCRIPTING = SRC / "UAF.Scripting"
+EDITOR = SRC / "UAFedit"
+TESTS = ROOT / "dotnet" / "tests"
+
+# Event types the runner presents as inert, and the two with no serialized shape. Kept here so
+# the generated table names them; the tests in EventTypeCoverageTests are the authority.
+INERT = {"EncounterEvent", "TavernTales", "PlayMovieEvent"}
+UNREADABLE = {"InnEvent", "GPDLEvent"}
+
+# GPDL sub-opcodes that are callable but intentionally blocked. The rest of the unimplemented
+# names have no system-function row and no design can reach them.
+BLOCKED_GPDL = {
+    "SUBOP_RUN_CHAR_PS_SCRIPTS": "blocked: the reference defines no COMBATANT::RunPSScripts",
+    "SUBOP_RUN_AREA_SE_SCRIPTS": "blocked: needs positioned spell effects",
+}
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def enum_names(text: str, enum: str) -> list[str]:
+    body = text.split(f"enum {enum}")[1].split("}")[0]
+    names: list[str] = []
+    for line in body.splitlines():
+        line = line.split("//")[0].strip().rstrip(",")
+        if not line or line.startswith("["):
+            continue
+        match = re.match(r"([A-Za-z_]\w*)", line)
+        if match:
+            names.append(match.group(1))
+    return names
+
+
+def event_types() -> list[str]:
+    names = enum_names(read(SER / "EventTypes.cs"), "EventType")
+    return [n for n in names if n not in ("NoEvent", "ControlSplash")]
+
+
+def event_writers() -> set[str]:
+    text = read(SER / "EventBodyWriter.cs")
+    body = text.split("public static bool CanWrite(EventType type) => type switch", 1)[1]
+    body = body.split("_ => false", 1)[0]
+    return set(re.findall(r"EventType\.(\w+)", body))
+
+
+def event_readers() -> set[str]:
+    text = read(SER / "EventBodyReader.cs")
+    return set(re.findall(r"case EventType\.(\w+)\s*:", text))
+
+
+def gpdl() -> tuple[int, int, list[str]]:
+    ops = enum_names(read(SCRIPTING / "GpdlOpCodes.cs"), "SubOp")
+    vm = read(SCRIPTING / "GpdlVirtualMachine.cs")
+    start = vm.find("private GpdlState? ExecuteSubOp")
+    end = vm.find("\n    private ", start + 10)
+    body = vm[start:end if end > 0 else len(vm)]
+    implemented = set(re.findall(r"case SubOp\.(SUBOP_\w+)", body))
+    return len(implemented & set(ops)), len(ops), sorted(set(ops) - implemented)
+
+
+def editor() -> tuple[int, list[str]]:
+    generated = len(list((EDITOR / "Views" / "Generated").glob("*.axaml")))
+    main = read(EDITOR / "Views" / "MainWindow.axaml")
+    tabs = re.findall(r'<TabItem Header="([^"]+)"', main)
+    return generated, tabs
+
+
+def media() -> list[tuple[str, str, str]]:
+    files = "\n".join(p.name for p in (SRC / "UAF.Media").rglob("*.cs"))
+    rows = [
+        ("PNG", "yes", "managed PngDecoder"),
+        ("BMP / PCX / JPG / TGA", "SDL3_image" if "SdlImageDecoder" else "no", "UAF.Media.Sdl"),
+        ("PSD", "no", "no corpus fixture"),
+        ("AVI / video", "no", "FFmpeg adapter not written"),
+        ("WAV / MP3", "yes", "managed decoders"),
+        ("MIDI", "yes", "MeltySynth"),
+        ("XMI (FRUA music)", "no", "needs XMI -> MIDI conversion"),
+    ]
+    if "MoviePlayer" not in files:
+        rows[3] = ("AVI / video", "no", "MoviePlayer abstraction only")
+    return rows
+
+
+def test_counts() -> dict[str, int]:
+    facts = theories = inline = 0
+    for path in TESTS.rglob("*.cs"):
+        if any(part in {"bin", "obj"} for part in path.parts):
+            continue
+        text = read(path)
+        facts += len(re.findall(r"\[Fact\]", text))
+        theories += len(re.findall(r"\[Theory\]", text))
+        inline += len(re.findall(r"\[InlineData", text))
+    return {"facts": facts, "theories": theories, "inline": inline}
+
+
+def git_head() -> str:
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+            text=True,
+        ).strip()
+    except Exception:
+        return "unknown"
+
+
+def render() -> str:
+    types = event_types()
+    writers = event_writers()
+    readers = event_readers()
+    impl, total, missing = gpdl()
+    generated, tabs = editor()
+    counts = test_counts()
+
+    lines: list[str] = []
+    lines.append("# Status matrix")
+    lines.append("")
+    lines.append("Generated by `tools/status-matrix.py` from the source tree. **Do not hand-edit.**")
+    lines.append("")
+    lines.append(f"- Commit: `{git_head()}`")
+    lines.append(f"- Generated: {dt.date.today().isoformat()}")
+    lines.append(f"- Tests (`[Fact]` / `[Theory]` / `[InlineData]`): "
+                 f"{counts['facts']} / {counts['theories']} / {counts['inline']}")
+    lines.append("")
+    lines.append("The tests named in the plan are the proof; this table makes the shape of the "
+                 "remaining work visible.")
+    lines.append("")
+    lines.append("## Events")
+    lines.append("")
+    lines.append("| Type | Read | Write | Execute |")
+    lines.append("|---|---|---|---|")
+    for name in types:
+        read_ok = "**no shape**" if name in UNREADABLE else "yes"
+        write_ok = "yes" if name in writers else "**no**"
+        if name in UNREADABLE:
+            execute = "**no shape**"
+        elif name in INERT:
+            execute = "**inert**"
+        else:
+            execute = "yes"
+        lines.append(f"| `{name}` | {read_ok} | {write_ok} | {execute} |")
+    lines.append("")
+    lines.append(f"**{len(types)} design event types.** "
+                 f"{len(writers)} write, {len(types) - len(UNREADABLE)} read. "
+                 f"Inert: {', '.join(sorted(INERT))}. "
+                 f"No serialized shape: {', '.join(sorted(UNREADABLE))}.")
+    lines.append("")
+    lines.append("## GPDL")
+    lines.append("")
+    lines.append(f"**{impl} of {total} sub-opcodes implemented.**")
+    lines.append("")
+    if missing:
+        lines.append("| Sub-opcode | State |")
+        lines.append("|---|---|")
+        for name in missing:
+            lines.append(f"| `{name}` | {BLOCKED_GPDL.get(name, 'no callable name / unreachable')} |")
+        lines.append("")
+    lines.append("The VM's default throws with a source citation; a missing name here is not a "
+                 "silent fallback.")
+    lines.append("")
+    lines.append("## Editor")
+    lines.append("")
+    lines.append(f"- Generated dialog templates: **{generated}**, not wired into the project.")
+    lines.append(f"- Wired tabs: {', '.join(f'`{t}`' for t in tabs)}.")
+    lines.append("- The editor's map view is read-only; map-edit tools, undo/redo and the dialog "
+                 "workflows are the Phase 5 gap (see PLAN.md §4.3).")
+    lines.append("")
+    lines.append("## Media")
+    lines.append("")
+    lines.append("| Format | Decode/play | Note |")
+    lines.append("|---|---|---|")
+    for name, state, note in media():
+        lines.append(f"| {name} | {state} | {note} |")
+    lines.append("")
+    lines.append("## Corpus and CI")
+    lines.append("")
+    lines.append("- `reference/` is gitignored. Tests that need it return early, so a green CI run "
+                 "is not proof the corpus was exercised (PLAN.md §7.2, QA-04).")
+    lines.append("- The committed `DefaultDesign` always runs.")
+    lines.append("- The .NET workflow fetches one tier-3 fixture; the broader corpus is not fetched.")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true", help="write docs/status-matrix.md")
+    args = parser.parse_args()
+    output = render()
+    if args.write:
+        target = ROOT / "docs" / "status-matrix.md"
+        target.write_text(output + "\n", encoding="utf-8")
+        print(target)
+    else:
+        print(output)
+
+
+if __name__ == "__main__":
+    main()

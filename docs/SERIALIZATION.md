@@ -2,7 +2,7 @@
 
 What the archive format actually is, as established by reading `src/Shared` against real design
 files and cross-checking every claim against the C++ oracle. This is the *reference*; the porting
-strategy and schedule live in [PORTING-PLAN.md](PORTING-PLAN.md).
+strategy and schedule live in [PLAN.md](PLAN.md).
 
 Every rule here has a citation. Where a rule was learned by getting it wrong first, that is said
 so — the mistakes are the useful part, because each one produced plausible-looking output rather
