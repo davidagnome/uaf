@@ -280,6 +280,57 @@ public static class ContentEventWriters
         }
     }
 
+    /// <summary>Writes a <c>FLOW_CONTROL_EVENT_DATA</c>.</summary>
+    /// <remarks>
+    /// The five strings are ids and markers, written verbatim; the value is a string because a
+    /// design may compare it to one.
+    /// </remarks>
+    public static void WriteFlowControl(IArchiveWriteCursor ar, FlowControlEvent flow)
+    {
+        ArgumentNullException.ThrowIfNull(ar);
+        ArgumentNullException.ThrowIfNull(flow);
+
+        GameEventWriter.Write(ar, flow.Base);
+
+        ar.WriteInt32(flow.Version);
+        ar.WriteString(flow.EntryMarker);
+        ar.WriteString(flow.ExitMarker);
+        ar.WriteString(flow.DestinationMarker);
+        ar.WriteString(flow.GlobalVariableName);
+        ar.WriteString(flow.Value);
+        ar.WriteUInt32(flow.DestinationId);
+        ar.WriteInt32(flow.ValueModification);
+        ar.WriteInt32(flow.ActionCondition);
+        ar.WriteInt32(flow.Action);
+        ar.WriteUInt32(flow.Flags);
+    }
+
+    /// <summary>Writes a <c>JOURNAL_EVENT</c> — the base and one entry number.</summary>
+    public static void WriteJournal(IArchiveWriteCursor ar, JournalEvent journal)
+    {
+        ArgumentNullException.ThrowIfNull(ar);
+        ArgumentNullException.ThrowIfNull(journal);
+
+        GameEventWriter.Write(ar, journal.Base);
+        ar.WriteInt32(journal.Entry);
+    }
+
+    /// <summary>Writes a <c>PLAY_MOVIE_DATA</c>.</summary>
+    /// <remarks>
+    /// The filename goes through the blank convention (<c>DAS</c>), and <c>mode</c> is written
+    /// unconditionally because the file is stamped at the modern version; the reader's 0.790 gate
+    /// is a loading branch.
+    /// </remarks>
+    public static void WritePlayMovie(IArchiveWriteCursor ar, PlayMovieEvent movie)
+    {
+        ArgumentNullException.ThrowIfNull(ar);
+        ArgumentNullException.ThrowIfNull(movie);
+
+        GameEventWriter.Write(ar, movie.Base);
+        GameEventWriter.WriteDas(ar, movie.FileName);
+        ar.WriteInt32(movie.Mode);
+    }
+
     private static void Expect(int actual, int expected, string what)
     {
         if (actual != expected)

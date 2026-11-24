@@ -46,6 +46,8 @@ public static class EventBodyWriter
         EventType.SmallTown or EventType.TavernTales or
         EventType.EncounterEvent or EventType.WhoTries or
         EventType.EnterPassword => true,
+        EventType.FlowControl or EventType.HealParty or EventType.JournalEvent or
+        EventType.PlayMovieEvent or EventType.TakePartyItems => true,
         _ => false,
     };
 
@@ -78,6 +80,13 @@ public static class EventBodyWriter
 
             case EventType.Damage:
                 PartyEffectEventWriters.WriteDamage(ar, Expect<DamageEvent>(body, type));
+                return;
+            case EventType.HealParty:
+                PartyEffectEventWriters.WriteHealParty(ar, Expect<HealPartyEvent>(body, type));
+                return;
+            case EventType.TakePartyItems:
+                PartyEffectEventWriters.WriteTakePartyItems(
+                    ar, Expect<TakePartyItemsEvent>(body, type));
                 return;
             case EventType.Vault:
                 PartyEffectEventWriters.WriteVault(ar, Expect<VaultEvent>(body, type));
@@ -124,6 +133,15 @@ public static class EventBodyWriter
                 return;
             case EventType.Utilities:
                 ContentEventWriters.WriteUtilities(ar, Expect<UtilitiesEvent>(body, type));
+                return;
+            case EventType.FlowControl:
+                ContentEventWriters.WriteFlowControl(ar, Expect<FlowControlEvent>(body, type));
+                return;
+            case EventType.JournalEvent:
+                ContentEventWriters.WriteJournal(ar, Expect<JournalEvent>(body, type));
+                return;
+            case EventType.PlayMovieEvent:
+                ContentEventWriters.WritePlayMovie(ar, Expect<PlayMovieEvent>(body, type));
                 return;
             case EventType.GiveTreasure:
                 ContentEventWriters.WriteGiveTreasure(ar, Expect<TreasureEvent>(body, type));

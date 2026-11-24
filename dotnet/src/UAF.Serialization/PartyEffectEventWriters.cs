@@ -50,4 +50,55 @@ public static class PartyEffectEventWriters
         ar.WriteInt32(vault.ForceBackup);
         ar.WriteByte(vault.WhichVault);
     }
+
+    /// <summary>Writes a <c>HEAL_PARTY_DATA</c>.</summary>
+    /// <remarks>
+    /// <b><c>chance</c> and <c>literalOrPercent</c> are <c>BYTE</c>s</b> among 4-byte fields. The
+    /// two trailing fields arrived at 0.882 and are written unconditionally at the modern version.
+    /// </remarks>
+    public static void WriteHealParty(IArchiveWriteCursor ar, HealPartyEvent heal)
+    {
+        ArgumentNullException.ThrowIfNull(ar);
+        ArgumentNullException.ThrowIfNull(heal);
+
+        GameEventWriter.Write(ar, heal.Base);
+
+        ar.WriteInt32(heal.HealHitPoints);
+        ar.WriteInt32(heal.HealDrain);
+        ar.WriteInt32(heal.HealCurse);
+        ar.WriteByte(heal.Chance);
+        ar.WriteInt32(heal.Who);
+        ar.WriteInt32(heal.HowMuchHp);
+        ar.WriteByte(heal.LiteralOrPercent);
+    }
+
+    /// <summary>Writes a <c>TAKE_PARTY_ITEMS_DATA</c>.</summary>
+    /// <remarks>
+    /// <b><c>takeItems</c> is a <c>BYTE</c> between two <c>BOOL</c>s, and <c>whichVault</c> is a
+    /// <c>BYTE</c> before the item list.</b> The list is outside the storing branch and is written
+    /// at every version.
+    /// </remarks>
+    public static void WriteTakePartyItems(IArchiveWriteCursor ar, TakePartyItemsEvent take)
+    {
+        ArgumentNullException.ThrowIfNull(ar);
+        ArgumentNullException.ThrowIfNull(take);
+
+        GameEventWriter.Write(ar, take.Base);
+
+        ar.WriteInt32(take.StoreItems);
+        ar.WriteInt32(take.MustHitReturn);
+        ar.WriteByte(take.TakeItems);
+        ar.WriteInt32(take.TakeAffects);
+        ar.WriteInt32(take.ItemSelectFlags);
+        ar.WriteInt32(take.PlatinumSelectFlags);
+        ar.WriteInt32(take.GemsSelectFlags);
+        ar.WriteInt32(take.JewelrySelectFlags);
+        ar.WriteInt32(take.Platinum);
+        ar.WriteInt32(take.Gems);
+        ar.WriteInt32(take.Jewelry);
+        ar.WriteInt32(take.ItemPercent);
+        ar.WriteInt32(take.MoneyType);
+        ar.WriteByte(take.WhichVault);
+        MonsterLeafWriters.WriteItemList(ar, take.Items);
+    }
 }

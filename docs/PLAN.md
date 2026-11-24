@@ -165,7 +165,7 @@ project honest:
 | Port commits | 398 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean except `tools/release.sh` (adds editor packaging) | `git status` |
 | C# source | ~112,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,675 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
+| Test suite | **5,680 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
 | CI | `.NET` and `Oracle (C++ reference build)` both green at HEAD | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish` | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -185,6 +185,7 @@ baseline; no commit after that date is required to start.
 | **Phase 3 — media** | Software framebuffer/blitter, fonts, PNG, audio/MIDI, SDL presentation, movie player abstraction | 399 media tests; headless drivers |
 | **Phase 4 — engine** | Playable: design picker, level walk, events, combat with spells/AI, town services, camp (11/12), party menu (12/12), save/load, character creation; **26 event types exercised by the corpus; 3 types inert, none used by a shipped design** | `UAFcore.Tests`, `EventTypeCoverageTests`, manual runs |
 | **Combat treasure** | `COMBAT_TREASURE` staged before a fight now merges into the post-combat spoils (items, money and item XP), and the stage clears on win, loss or flight | `CombatAftermathTests`, `Game.SettleCombat` |
+| **Event writers** | All 42 event types a design can contain write; `InnEvent`/`GPDLEvent` have no serialized shape | `EventWriterCorpusTests`, `RemainingEventWriterTests` |
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **Camp QUIT** | Asks `QUIT THE GAME?`; YES stops the run, NO returns to camp | `EventCampTests` |
 | **Combat SPEED** | The 1–9 game-speed menu sets the automatic-fight delay; the setting does not end the turn | `CombatSessionTests`, `UAFcore.App` |
@@ -200,7 +201,7 @@ remaining-work estimate. The archive keeps the full history; this table is the c
 | Old claim | Measured now | Evidence |
 |---|---|---|
 | “239 of 387 GPDL sub-opcodes” | **370 of 386 implemented**, 2 callable blocked, 14 unnamed/unreachable | `GpdlVirtualMachine` switch; commit `cb329ee` |
-| “30 of 44 event types write” | **37 write**, 5 read-only (`FlowControl`, `HealParty`, `JournalEvent`, `PlayMovieEvent`, `TakePartyItems`), 2 have no serialized shape | `EventBodyWriter.CanWrite` |
+| “30 of 44 event types write” | **42 write**, 2 have no serialized shape (`InnEvent`, `GPDLEvent`) | `EventBodyWriter.CanWrite` |
 | “Phases 5 and 7 have not started” | Both started; editor has 9 wired tabs; Phase 7 has packaging | `docs/PORTING-PLAN.md` later sections; code |
 | “Combat results screen not ported” | `SettleCombat`/`CombatAftermath` implements XP, loot and the treasure screen | `Game.cs`, `CombatAftermath.cs` |
 | “Party time / `ProcessTimeSensitiveData` not ported” | `PartyTime.Advance` is implemented and wired through `Runner.ProcessTime` | `Game.cs:495`, `PartyTime.cs` |
@@ -243,7 +244,7 @@ confirmed by code, likely but unverified, or a verification task.
 
 | ID | Gap | Conf. | P | Size | Depends | Acceptance |
 |---|---|---|---|---|---|---|
-| **SR-01** | Five event types have readers but no writers: `FlowControl`, `HealParty`, `JournalEvent`, `PlayMovieEvent`, `TakePartyItems` | Confirmed | P1 | M | — | Each round-trips through `EventBodyWriter`; `CanWrite` true; synthetic fixtures; no corpus regression |
+| **SR-01** | ~~Five event types have readers but no writers~~ — **done 2026-11-23**: `FlowControl`, `HealParty`, `JournalEvent`, `PlayMovieEvent`, `TakePartyItems` write and round-trip | — | — | — | — | `RemainingEventWriterTests` |
 | **SR-02** | Legacy tagged databases refuse to write: `classes.dat` CL1–CL4, `races.dat` RaceV1–V2; `baseclass.dat` Bcd1 refused | Confirmed | P0 | L | — | A modern template saves with no refusal; CL/Race conversions match reference; Bcd1 has a guided migration and a documented policy |
 | **SR-03** | `DefaultDesign`'s `Level000.lvl` refuses: event 3 (type 4) has numeric item/race/class/spell keys | Confirmed | P0 | M | SR-02, DB load | Level writer resolves keys through loaded databases; round-trip passes; reference loads |
 | **SR-04** | Very old reader branches refused: `GLOBAL_STATS` < 0.661 vault, 0.6991–0.842 spell-special, `MONEY_SACK` < 0.911, packed spell parameters, `spellLimitsType` < 0.780 | Confirmed | P1/P2 | M | — | Each either implemented with a real fixture or formally documented as matching a reference refusal |
@@ -522,7 +523,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,675 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,680 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |
@@ -705,8 +706,8 @@ mostly unblock the rest.
    party; DROP persists through the savegame tail. Remaining polish (menu gray states, money-drop
    quantity, `IDENTIFY` scripts) is PL-26.
 8. **Combat SPEED** — **done 2026-11-23** (PL-05): the 1–9 menu sets the automatic-fight delay.
-9. **Write the five missing event writers** (SR-01): use the readers and `Export(JWriter&)`; one
-   synthetic fixture per type.
+9. **All five remaining event writers** — **done 2026-11-23** (SR-01): `FlowControl`, `HealParty`,
+   `JournalEvent`, `PlayMovieEvent` and `TakePartyItems` write and round-trip.
 10. **Create the modern template** (ED-13/SR-02): a new-design template with `Bcd5`/`CL5`/`RaceV3`
     and a modern level; assert File > New → Save → reference open with no new warning.
 

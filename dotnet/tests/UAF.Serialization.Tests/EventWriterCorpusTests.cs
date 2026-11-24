@@ -238,28 +238,20 @@ public class EventWriterCorpusTests
     }
 
     [Fact]
-    public void A_type_with_no_writer_yet_says_so_rather_than_writing_nothing()
+    public void Every_type_a_design_can_contain_has_a_writer()
     {
-        // No longer reachable through this level -- every type in it writes -- so the throw is
-        // exercised directly. It has to stay exercised: a body of unknown length cannot be
-        // stepped over, so a dispatcher that silently wrote nothing would leave a level whose
-        // every later event is read out of the middle of this one.
-        var events = ReadEvents(out _);
-        if (events is null)
+        // InnEvent and GPDLEvent are the only two CreateNewEvent cannot construct; every other
+        // type can occur in a design, so every other type must be writable.
+        foreach (var type in Enum.GetValues<EventType>())
         {
-            return;
+            if (type is EventType.NoEvent or EventType.InnEvent or EventType.GPDLEvent
+                or EventType.ControlSplash)
+            {
+                continue;
+            }
+
+            Assert.True(EventBodyWriter.CanWrite(type), $"{type} has no writer");
         }
-
-        var body = events[0].Body;
-
-        // HealParty is one of the types no shipped design contains, so it has no corpus to check
-        // a writer against and is deliberately still unported. Its sibling Damage does have a
-        // writer -- the FRUA importer produces damage events -- which is why the two are not
-        // ported together.
-        Assert.False(EventBodyWriter.CanWrite(EventType.HealParty));
-        var ex = Assert.Throws<NotSupportedException>(
-            () => Write(EventType.HealParty, body));
-        Assert.Contains("no writer yet", ex.Message);
     }
 
     [Fact]
