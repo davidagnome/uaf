@@ -169,6 +169,23 @@ public sealed class SpellEffectList
     public void Clear() => effects.Clear();
 
     /// <summary>
+    /// Replaces the list with effects read from a savegame, without re-applying the add rules.
+    /// </summary>
+    /// <remarks>
+    /// <b>Restoring is not adding.</b> The save already records the result of the stacking rules;
+    /// running them again would drop a second cumulative effect or execute a stored remove-all
+    /// instruction a second time. The loader is the one caller that knows the list is a snapshot
+    /// rather than a new casting.
+    /// </remarks>
+    public void Restore(IEnumerable<ActiveSpellEffect> restored)
+    {
+        ArgumentNullException.ThrowIfNull(restored);
+
+        effects.Clear();
+        effects.AddRange(restored);
+    }
+
+    /// <summary>
     /// Removes every effect matching <paramref name="match"/>, and answers how many went.
     /// </summary>
     /// <remarks>

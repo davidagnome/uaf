@@ -165,7 +165,7 @@ project honest:
 | Port commits | 398 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean except `tools/release.sh` (adds editor packaging) | `git status` |
 | C# source | ~112,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,682 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
+| Test suite | **5,683 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
 | CI | `.NET` and `Oracle (C++ reference build)` both green at HEAD | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish` | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -187,6 +187,7 @@ baseline; no commit after that date is required to start.
 | **Combat treasure** | `COMBAT_TREASURE` staged before a fight now merges into the post-combat spoils (items, money and item XP), and the stage clears on win, loss or flight | `CombatAftermathTests`, `Game.SettleCombat` |
 | **Event writers** | All 42 event types a design can contain write; `InnEvent`/`GPDLEvent` have no serialized shape | `EventWriterCorpusTests`, `RemainingEventWriterTests` |
 | **Legacy level IDs** | `LoadedDesign.Level` upgrades the template's numeric event keys through the design databases; the raw codec refuses without them, by design | `LevelLegacyUpgradeTests` |
+| **Character effects** | Runtime spell effects are projected into the savegame and restored without replaying the stacking rules | `SaveGameProjectionTests`, `SpellEffectList.Restore` |
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **Camp QUIT** | Asks `QUIT THE GAME?`; YES stops the run, NO returns to camp | `EventCampTests` |
 | **Combat SPEED** | The 1–9 game-speed menu sets the automatic-fight delay; the setting does not end the turn | `CombatSessionTests`, `UAFcore.App` |
@@ -292,7 +293,7 @@ should not invent a byte-level conversion for it; instead:
 | **PL-20** | Aura sprite (`AddSprite`/`RemoveSprite`) not drawn | Confirmed | P2 | S | — | Aura overlays render; visual |
 | **PL-21** | NPC removal side effects (`DCNPC_*.chr`, morale restore) | Confirmed | P2 | S | — | Party removal writes/keeps the character as reference does |
 | **PL-22** | Small rule/hook completions: `WhoPays` encumbrance, `WhoTries` `Attempt`, inventory class check/ready hooks, training thief/spell recalcs, rolled-character constitution, `SPELL_CASTER_LEVEL`, `CertainProbability`, current-event picture, `LogicBlock.ProcessLBInput` | Confirmed | P2 | M | — | Grouped test; each names its reference line |
-| **PL-23** | Save/load full-state audit; combat state if the reference supports it | Verify | P0 | M | — | Fixpoint save/load for every corpus design; no lost field |
+| **PL-23** | Save/load full-state audit; combat state if the reference supports it. **Done so far:** floor contents, staged combat treasure, character spell effects | Verify | P0 | M | — | Fixpoint save/load for every corpus design; no lost field |
 | **PL-24** | Performance: 60 fps target at 4K scaling and low memory | Verify | P0 | M | — | Benchmark suite; frame budget documented; no regression gate |
 | **PL-26** | Inventory polish: gray the command entries for the selected row (`ITEMS_MENU_DATA::OnUpdateUI`), the money-drop quantity prompt, and the character `IDENTIFY` script hook | Confirmed | P2 | S | — | A worn item grays DROP, a spent wand grays USE, money opens the quantity prompt, `IDENTIFY` scripts run |
 
@@ -524,7 +525,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,682 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,683 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |

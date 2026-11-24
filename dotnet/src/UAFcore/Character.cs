@@ -88,6 +88,10 @@ public sealed class Character : ISpellSubject
         Morale = record.Morale;
         Attributes.Load(record.Attributes);
 
+        // The record's effects are the snapshot a savegame carries; restore them directly rather
+        // than replaying Add's stacking rules against an empty list.
+        Effects.Restore(record.SpellEffects.Select(SavedEffect));
+
         baseclasses =
         [
             .. record.BaseclassStats.Select(
@@ -158,6 +162,21 @@ public sealed class Character : ISpellSubject
     /// armour class the blessing gives.
     /// </remarks>
     public UAF.Rules.SpellEffectList Effects { get; } = new();
+
+    /// <summary>Converts one stored effect into the runtime list's shape.</summary>
+    /// <remarks>
+    /// <b><c>SpellEffect</c> is two types with the same name.</b> The serialization one carries the
+    /// design's scripts and dice; the rules one is the arithmetic the accessors apply. A savegame
+    /// carries only what the runtime list needs, so the conversion is lossy by design — the
+    /// scripts are already compiled into the effect's change.
+    /// </remarks>
+    private static ActiveSpellEffect SavedEffect(UAF.Serialization.SpellEffect effect) =>
+        new(new UAF.Rules.SpellEffect(effect.IndexKey, effect.ChangeResult,
+                                      (SpellEffectFlags)effect.Flags),
+            StopTime: effect.StopTime == 0 ? (double?)null : effect.StopTime,
+            FromScript: ((SpellEffectFlags)effect.Flags & SpellEffectFlags.Script) != 0,
+            SourceSpell: effect.String2,
+            Parent: effect.Parent == 0 ? -1 : (int)effect.Parent);
 
     /// <summary>The widest armour class the rules allow (<c>MAX_AC</c>, <c>Char.h:33</c>).</summary>
     /// <remarks>

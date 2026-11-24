@@ -1,3 +1,4 @@
+using UAF.Rules;
 using UAF.Serialization;
 
 namespace UAFcore;
@@ -134,9 +135,28 @@ public static class SaveGameProjection
     /// </remarks>
     private const int LevelStatsVersion = 2;
 
-    /// <summary>
-    /// The <c>PARTY</c> scalars.
-    /// </summary>
+    /// <summary>The record shape of one live spell effect.</summary>
+    /// <remarks>
+    /// <b>The runtime effect is a subset of the record.</b> The scripts and dice belonged to the
+    /// spell definition; the savegame only has to restore the arithmetic and its clock. A blank
+    /// <c>DP2</c> is the modern empty expression, so the writer emits a shape every loader accepts.
+    /// </remarks>
+    private static UAF.Serialization.SpellEffect StoredEffect(ActiveSpellEffect live) =>
+        new(live.Effect.Attribute,
+            (uint)live.Effect.Flags,
+            live.Effect.Change,
+            String2: live.SourceSpell,
+            SourceOfEffect: 0,
+            Parent: live.Parent < 0 ? 0u : (uint)live.Parent,
+            Scripts: [],
+            StopTime: (uint)Math.Max(0, live.StopTime ?? 0),
+            Data: 0,
+            ChangeData: BlankDice);
+
+    private static readonly DicePlus BlankDice =
+        new("DP2", string.Empty, string.Empty, 0, 0, 0, 0, 0, 0, []);
+
+    /// <summary>The <c>PARTY</c> scalars.</summary>
     /// <remarks>
     /// <b>Six fields have no live counterpart and go out as zero</b> — the party's name, its
     /// movement speed, the selected inventory item, the two trade slots and the difficulty
@@ -212,6 +232,7 @@ public static class SaveGameProjection
             Morale = member.Morale,
             Money = member.Purse.ToRecord(),
             Items = new ItemList([.. member.Items], member.Ready),
+            SpellEffects = [.. member.Effects.Effects.Select(StoredEffect)],
             Attributes = [.. member.Attributes.Saveable],
             BaseclassStats = [.. member.Baseclasses.Select(b => StatsFor(member, b))],
         };

@@ -110,6 +110,42 @@ public class SaveGameProjectionTests : IDisposable
     }
 
     [Fact]
+    public void A_character_effect_survives_a_save_and_load()
+    {
+        // A blessing lives only in the runtime effect list; without projecting it, every save
+        // silently unbuffed the party.
+        using var design = Open();
+        if (design is null)
+        {
+            return;
+        }
+
+        var game = new Game(design);
+        if (game.Party.Active is not { } who)
+        {
+            return;
+        }
+
+        who.Effects.Add(new ActiveSpellEffect(
+            new UAF.Rules.SpellEffect("$CHAR_AC", -2,
+                                      SpellEffectFlags.Spell | SpellEffectFlags.Cumulative),
+            StopTime: game.Minutes + 10, SourceSpell: "Bless"));
+
+        Directory.CreateDirectory(scratch);
+        Assert.Null(SaveInto(game, 0));
+
+        var loaded = new Game(design);
+        Assert.Null(LoadFrom(loaded, 0));
+
+        var effect = Assert.Single(loaded.Party.Members[game.Party.ActiveCharacter]
+                                        .Effects.Effects);
+        Assert.Equal("$CHAR_AC", effect.Attribute);
+        Assert.Equal(-2, effect.Effect.Change);
+        Assert.Equal("Bless", effect.SourceSpell);
+        Assert.Equal((double)(game.Minutes + 10), effect.StopTime!.Value);
+    }
+
+    [Fact]
     public void The_clock_splits_and_rejoins()
     {
         // Days are 1-based and the split has to be reversible, or every save shifts the calendar
