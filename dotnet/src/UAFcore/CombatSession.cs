@@ -105,6 +105,15 @@ public sealed class CombatSession
     /// <summary>What the menu is currently asking for.</summary>
     public CombatMenuMode Mode { get; private set; } = CombatMenuMode.Command;
 
+    /// <summary>
+    /// The game-speed setting, 0–8 (<c>party.speed</c>; the menu labels it 1–9).
+    /// </summary>
+    /// <remarks>
+    /// A presentation setting rather than a combat rule: it is the delay the host uses between
+    /// automatic turns. The session owns it because the screen that changes it lives in combat.
+    /// </remarks>
+    public int Speed { get; private set; } = 4;
+
     /// <summary>Everybody in the fight, party first.</summary>
     public IReadOnlyList<Combatant> Combatants => combatants;
 
@@ -342,6 +351,16 @@ public sealed class CombatSession
         return input is { Kind: InputEventKind.KeyDown } key && HandlePlayerKey(actor, key.Key);
     }
 
+    /// <summary>Sets the game speed from the 1–9 menu and returns to the command menu.</summary>
+    private bool ChooseSpeed(Combatant actor)
+    {
+        Speed = Math.Clamp(Menu.ActiveItem, 0, 8);
+        Mode = CombatMenuMode.Command;
+        CombatMenu.Build(Menu, OptionsFor(actor), acting: true);
+        Message = $"Game speed {Speed + 1}.";
+        return true;
+    }
+
     /// <summary>
     /// Picks the next combatant, rolling the round over when the current one is spent.
     /// </summary>
@@ -457,9 +476,10 @@ public sealed class CombatSession
     /// <remarks>
     /// <para>
     /// Three of the ten targeting modes need the player to pick individual combatants —
-    /// <c>SelectedByCount</c>, <c>TouchedTargets</c> and <c>SelectByHitDice</c> — and that menu
-    /// (<c>COMBAT_SPELL_AIM_MENU_DATA</c>) is not ported, so those say so rather than guessing.
-    /// The rest need no picking or need only a square, which the aim cursor already is.
+    /// <c>SelectedByCount</c>, <c>TouchedTargets</c> and <c>SelectByHitDice</c> — and
+    /// <c>BeginSpellTargeting</c> is that menu (<c>COMBAT_SPELL_AIM_MENU_DATA</c>): the player
+    /// picks them one at a time and the last pick casts. The rest need no picking or need only a
+    /// square, which the aim cursor already is.
     /// </para>
     /// <para>
     /// <b>The area shapes are laid out from the caster towards the cursor.</b> That direction is
@@ -1071,6 +1091,7 @@ public sealed class CombatSession
                         ChooseSpellAim(actor, (AimCommand)(Menu.ActiveItem + 1)),
                     CombatMenuMode.SpellAimingManual =>
                         ChooseSpellAimManual(actor, (AimManualCommand)(Menu.ActiveItem + 1)),
+                    CombatMenuMode.Speed => ChooseSpeed(actor),
                     _ => Choose(actor, CombatMenu.At(Menu.ActiveItem)),
                 };
 
@@ -1277,10 +1298,10 @@ public sealed class CombatSession
     /// Carries out a chosen command.
     /// </summary>
     /// <remarks>
-    /// <b>Only a few commands do anything yet.</b> MOVE walks toward the cursor, AIM attacks what
-    /// it is on, GUARD and END finish the turn. USE, CAST, TURN, BANDAGE, QUICK, DELAY, VIEW,
-    /// SPEED and the special action are offered by the menu rules where the reference offers them,
-    /// but have no implementation — so they are refused here rather than silently ending the turn.
+    /// <b>The menu and the commands are now complete.</b> MOVE walks, AIM opens the target menu,
+    /// CAST and USE open their submenus, TURN, GUARD, DELAY, BANDAGE, QUICK, VIEW, SPEED and END
+    /// each do their own work. A command that is offered but cannot run says so below rather than
+    /// silently ending the turn.
     /// </remarks>
     private bool Choose(Combatant actor, CombatCommand command)
     {
@@ -1337,6 +1358,13 @@ public sealed class CombatSession
                 // it for whoever is acting.
                 Message = $"{actor.Name}: {actor.HitPoints}/{actor.MaxHitPoints} hp, "
                         + $"AC {actor.ArmorClass}.";
+                return true;
+
+            case CombatCommand.Speed:
+                Mode = CombatMenuMode.Speed;
+                CombatMenu.BuildSpeed(Menu);
+                Menu.SetCurrentItem(Speed);
+                Message = "Game speed.";
                 return true;
 
             case CombatCommand.Turn:

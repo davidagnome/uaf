@@ -188,6 +188,12 @@ public static class CombatMenu
     /// <summary>Puts the USE menu up.</summary>
     public static void BuildUse(Menu menu) => Fill(menu, UseLabels);
 
+    /// <summary>The game-speed menu (<c>SpeedMenu</c>, <c>GameMenu.cpp:1169</c>).</summary>
+    public static readonly string[] SpeedLabels = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+    /// <summary>Puts the 1–9 game-speed menu up.</summary>
+    public static void BuildSpeed(Menu menu) => Fill(menu, SpeedLabels);
+
     /// <summary>Fills a menu with the manual-aim submenu.</summary>
     public static void BuildAimManual(Menu menu)
     {
@@ -239,6 +245,9 @@ public enum CombatMenuMode
 
     /// <summary>Picking an item to use: USE, NEXT, PREV, EXIT.</summary>
     ChoosingItem,
+
+    /// <summary>The 1–9 game-speed scale (<c>SpeedMenuData</c>).</summary>
+    Speed,
 }
 
 /// <summary>The CAST submenu's entries, one-based.</summary>

@@ -337,11 +337,8 @@ public class CombatSessionTests
     }
 
     [Fact]
-    public void An_unimplemented_command_says_so_rather_than_ending_the_turn()
+    public void Speed_opens_the_scale_and_sets_it_without_ending_the_turn()
     {
-        // Offering a command that silently does nothing is worse than saying it is not there.
-        // SPEED is the game-speed setting -- a presentation control rather than a combat rule, and
-        // deliberately not ported.
         var session = Start(party: 2, monsters: 2, auto: false);
         while (!session.AwaitingPlayer)
         {
@@ -356,7 +353,20 @@ public class CombatSessionTests
 
         session.Update(InputEvent.KeyDown(VirtualKey.Return));
 
-        Assert.Contains("not implemented", session.Message);
+        Assert.Equal(CombatMenuMode.Speed, session.Mode);
+        Assert.Equal(CombatMenu.SpeedLabels.Length, session.Menu.Count);
+
+        // The menu opens on the current speed (4) and seven is three to the right.
+        for (int i = 0; i < 3; i++)
+        {
+            session.Update(InputEvent.KeyDown(VirtualKey.Right));
+        }
+
+        session.Update(InputEvent.KeyDown(VirtualKey.Return));
+
+        Assert.Equal(7, session.Speed);
+        Assert.Equal(CombatMenuMode.Command, session.Mode);
+        Assert.Contains("8", session.Message);
         Assert.False(actor.TurnIsDone);
     }
 

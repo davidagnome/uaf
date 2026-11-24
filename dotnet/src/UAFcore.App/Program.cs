@@ -106,8 +106,12 @@ while (game.Running)
     }
 
     // The original ran an uncapped loop on a dedicated thread; this is a placeholder until the
-    // engine has real timing to schedule against.
-    Thread.Sleep(16);
+    // engine has real timing to schedule against. The combat speed menu changes the delay for an
+    // automatic fight, which is the one place the setting is observable.
+    int delay = game.Combat is { AwaitingPlayer: false } fight
+        ? Math.Max(2, 32 - (fight.Speed * 3))
+        : 16;
+    Thread.Sleep(delay);
 }
 
 Console.WriteLine($"{game.Steps} steps, ended at ({game.X}, {game.Y}) facing {game.Facing}");
