@@ -165,7 +165,7 @@ project honest:
 | Port commits | 443 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean after the modern-template commit | `git status` |
 | C# source | ~114,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,736 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
+| Test suite | **5,738 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
 | CI | last known green at the 2026-11-23 baseline; the new commit has not been pushed | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish`; these predate the November fixes | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -192,7 +192,7 @@ from this baseline. The 2026-11-23 snapshot in the archived plan is historical.
 | **Performance baseline** | `UAFcoreApp --benchmark`; `SomethingWild` at 0.72 ms/frame, 6.3 KB/frame, 14.4 MB live on macOS arm64 | `docs/PERFORMANCE.md` |
 | **Screenshot review** | Player frames via `tools/dev-screenshots.py`; editor frame via the headless Skia test; `tools/compare-screenshots.py` for a port-vs-reference diff; captures land in gitignored `dev-screenshots/` | `docs/SCREENSHOTS.md` |
 | **Editor playtest** | File > Playtest launches the game on the open design, from a published executable or the development project | `GameLauncherTests` |
-| **Map editing, first slice** | Wall, blockage, zone, backdrop and step-event brushes/table with per-level undo/redo; wall-slot selection and blockage are shared between the Wall Slots tab and the map toolbar; Duplicate Level copies a level into the first free slot and updates `game.dat`; edits survive switching levels, save and a fresh read | `LevelEditTests` |
+| **Map editing, first slice** | Wall, blockage, zone, backdrop and step-event brushes/table with per-level undo/redo; wall-slot selection and blockage are shared between the Wall Slots tab and the map toolbar; Duplicate Level copies a level into the first free slot and updates `game.dat`; Delete Level removes the file and table row behind a two-click confirmation; edits survive switching levels, save and a fresh read | `LevelEditTests` |
 | **Editor undo** | Item, monster, spell, special-ability and event forms keep undo/redo history; Save and Revert clear it | `ItemDatabaseTests`, `MonsterDatabaseTests`, `SpellEditorTests`, `SpecialAbilityEditorTests`, `EventEditorEditingTests` |
 | **Text tokens** | `^D`/`^H`/`^M`, party slots `^1`–`^12`, bare `^`, and global-ASL `^a`–`^z` expand in displayed event text and journal entries; the `^10`–`^12` and `^9`/`^13` edge cases follow the reference's live branch | `TextTokensTests`, `EventTextTests` |
 | **Encounter event** | Menu of five options, `allowedUpClose`/`onlyUpClose` filtering, `DecreaseRange`, zero-range result, and combat/talk/escape chains; the approach sprite is not drawn yet | `EventEncounterTests` |
@@ -327,7 +327,7 @@ record-edit** tool; it is not yet a full authoring environment.
 | ID | Gap | Conf. | P | Size | Depends | Acceptance |
 |---|---|---|---|---|---|---|
 | **ED-01** | Dialog/workflow triage: 131 generated templates, 9 wired tabs, no agreed target UX | Confirmed | P0 | S | — | A committed matrix classifies every dialog as covered/merge/rebuild/retire |
-| **ED-02** | Map editing is read-only. **Started 2026-11-23:** wall, blockage, zone, backdrop and step-event editing with per-level undo/redo and save. **2026-12-12:** wall-slot selection and blockage are shared with the map toolbar. **2026-12-13:** Duplicate Level copies the grid/tables/events and adds the `game.dat` row. Still open: overlay preview, cell contents, delete/reorder levels, access overlay | Partial | P0 | L | ED-01 | Paint walls/doors/overlays/backgrounds/blockage/zones/step events; add/delete/reorder levels; undo |
+| **ED-02** | Map editing is read-only. **Started 2026-11-23:** wall, blockage, zone, backdrop and step-event editing with per-level undo/redo and save. **2026-12-12:** wall-slot selection and blockage are shared with the map toolbar. **2026-12-13:** Duplicate Level copies the grid/tables/events and adds the `game.dat` row; Delete Level removes the file and table row behind a two-click confirmation. Still open: overlay preview, cell contents, reorder levels, access overlay | Partial | P0 | L | ED-01 | Paint walls/doors/overlays/backgrounds/blockage/zones/step events; add/delete/reorder levels; undo |
 | **ED-03** | Undo/redo, dirty tracking and crash recovery. **Started:** map edits have per-level undo/redo; **2026-12-12:** item, monster, spell and special-ability forms and the event editor have undo/redo with Save/Revert clearing the history. **Still open:** one shared cross-pane history, and crash recovery | Partial | P0 | L | ED-02 | Every edit is undoable/redoable; a crash does not lose an unsaved design |
 | **ED-04** | Shared pickers: art, sound, item, monster, spell, NPC, key, ability | Confirmed | P0 | M/L | ED-01 | Every picker opens, filters, previews and returns a valid key |
 | **ED-05** | Event editor completeness for every event type a design can contain (42; `InnEvent`/`GPDLEvent` have no serialized shape), subdialogs, chains, triggers, global events, logic blocks | Partial | P0 | L | ED-04 | Every editable type can be created/edited; chain preview; validation |
@@ -539,7 +539,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,736 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,738 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |

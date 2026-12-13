@@ -132,9 +132,13 @@ public sealed partial class LevelsViewModel : ObservableObject
         }
     }
 
+    partial void OnSelectedLevelChanged(LevelCatalogEntry? value) => pendingDelete = null;
+
     /// <summary>What the last create/duplicate command did, shown at the front of the footer.</summary>
     [ObservableProperty]
     private string actionStatus = string.Empty;
+
+    private int? pendingDelete;
 
     /// <summary>What the list's footer says.</summary>
     public string Status
@@ -273,6 +277,94 @@ public sealed partial class LevelsViewModel : ObservableObject
         OnPropertyChanged(nameof(Status));
         ReloadRequested?.Invoke();
         return ActionStatus;
+    }
+
+    /// <summary>
+    /// Deletes the selected level, after a second click on the Delete button.
+    /// </summary>
+    /// <remarks>
+    /// The first click only arms the action. Deleting a level removes a file and a <c>game.dat</c>
+    /// row, so a single stray click is not enough. The file is read before it is removed and put
+    /// back if the <c>game.dat</c> write fails.
+    /// </remarks>
+    public string DeleteSelected()
+    {
+        if (SelectedLevel is not { } entry)
+        {
+            return "Select a level to delete.";
+        }
+
+        if (Catalog.Entries.Count <= 1)
+        {
+            return "A design needs at least one level.";
+        }
+
+        string path = entry.Path;
+        byte[] bytes;
+
+        try
+        {
+            bytes = File.ReadAllBytes(path);
+            File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"Could not delete {entry.FileName}: {e.Message}";
+        }
+
+        try
+        {
+            var game = DesignGlobals.Read(design.Root);
+            if (game.Global.Levels is { } info
+                && info.Levels.ContainsKey((uint)entry.StatsIndex))
+            {
+                var levels = new Dictionary<uint, LevelStats>(info.Levels);
+                levels.Remove((uint)entry.StatsIndex);
+                int declared = levels.Count == 0
+                    ? 0
+                    : (int)levels.Keys.Max() + 1;
+
+                DesignGlobals.Write(design.Root, game with
+                {
+                    Global = game.Global with
+                    {
+                        Levels = new LevelInfo((int)declared, levels),
+                    },
+                });
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException
+                                    or InvalidDataException or NotSupportedException
+                                    or InvalidOperationException or ArgumentException)
+        {
+            try { File.WriteAllBytes(path, bytes); } catch (IOException) { }
+            return $"Could not remove Level {entry.Number} from game.dat: {e.Message}";
+        }
+
+        ActionStatus = $"Deleted {entry.FileName}.";
+        OnPropertyChanged(nameof(Status));
+        ReloadRequested?.Invoke();
+        return ActionStatus;
+    }
+
+    [RelayCommand]
+    private void DeleteLevel()
+    {
+        if (SelectedLevel is not { } entry)
+        {
+            return;
+        }
+
+        if (pendingDelete != entry.Number)
+        {
+            pendingDelete = entry.Number;
+            ActionStatus = $"Click Delete level again to remove {entry.FileName}.";
+            OnPropertyChanged(nameof(Status));
+            return;
+        }
+
+        pendingDelete = null;
+        ActionStatus = DeleteSelected();
     }
 
     /// <summary>The first level number (one-based) with no file and no used stats row.</summary>

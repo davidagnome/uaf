@@ -28,6 +28,7 @@
 
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="4,0,4,6">
         <Button Content="Duplicate level" Command="{Binding DuplicateLevelCommand}" />
+        <Button Content="Delete level" Command="{Binding DeleteLevelCommand}" />
       </StackPanel>
 
       <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="#20808080"

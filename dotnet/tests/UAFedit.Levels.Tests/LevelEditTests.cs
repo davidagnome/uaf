@@ -272,4 +272,44 @@ public class LevelEditTests : IDisposable
         Assert.NotNull(copied);
         Assert.Equal(1, copied.Level);
     }
+
+    [Fact]
+    public void Deleting_a_duplicated_level_removes_the_file_and_the_stats_row()
+    {
+        using (var design = OpenTemplate())
+        {
+            var levels = new LevelsViewModel(design);
+            levels.SelectedLevel = levels.Levels[0];
+            Assert.Contains("Level002.lvl", levels.DuplicateSelected(), StringComparison.Ordinal);
+        }
+
+        string path = Path.Combine(scratch, "Data", "Level002.lvl");
+        Assert.True(File.Exists(path));
+
+        using (var design = LoadedDesign.Open(scratch, role: ArchiveRole.Editor))
+        {
+            var levels = new LevelsViewModel(design);
+            levels.SelectedLevel = levels.Levels.First(l => l.Number == 2);
+            Assert.Contains("Deleted Level002.lvl", levels.DeleteSelected(), StringComparison.Ordinal);
+        }
+
+        Assert.False(File.Exists(path));
+
+        using var reopened = LoadedDesign.Open(scratch, role: ArchiveRole.Editor);
+        Assert.DoesNotContain(reopened.LevelFiles,
+                              f => Path.GetFileName(f).Equals("Level002.lvl",
+                                                             StringComparison.OrdinalIgnoreCase));
+        Assert.False(reopened.Globals.Levels!.Levels.ContainsKey(1));
+    }
+
+    [Fact]
+    public void Deleting_the_last_level_is_refused()
+    {
+        using var design = OpenTemplate();
+        var levels = new LevelsViewModel(design);
+        levels.SelectedLevel = levels.Levels[0];
+
+        Assert.Contains("at least one level", levels.DeleteSelected(), StringComparison.Ordinal);
+        Assert.Single(design.LevelFiles);
+    }
 }
