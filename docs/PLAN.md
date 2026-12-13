@@ -160,9 +160,9 @@ project honest:
 
 | Fact | Value | Evidence |
 |---|---|---|
-| HEAD | `8dbe13e` | `git log -1` |
+| HEAD | `01a921d` | `git log -1` |
 | Last commit | 2026-12-12 | `git log` |
-| Port commits | 430 since 2026-07-25 | `git log --since=2026-07-25` |
+| Port commits | 437 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean after the modern-template commit | `git status` |
 | C# source | ~114,000 lines across 11 projects | `dotnet/src` line count |
 | Test suite | **5,729 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
