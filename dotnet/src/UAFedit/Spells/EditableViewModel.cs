@@ -50,7 +50,7 @@ public abstract partial class EditableViewModel : ObservableObject
     /// the writers refuse shapes they cannot reproduce, and a record marked clean by a save that
     /// then threw is an edit the user has lost without being told.
     /// </remarks>
-    public void AcceptChanges() => ResetDirty();
+    public virtual void AcceptChanges() => ResetDirty();
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {

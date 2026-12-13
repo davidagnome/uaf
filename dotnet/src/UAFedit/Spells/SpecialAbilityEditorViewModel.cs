@@ -27,6 +27,10 @@ namespace UAFedit.Spells;
 public sealed partial class SpecialAbilityEditorViewModel : EditableViewModel, IDisposable
 {
     private readonly SpecialAbility original;
+    private readonly Stack<SpecialAbility> undo = [];
+    private readonly Stack<SpecialAbility> redo = [];
+    private SpecialAbility last;
+    private bool restoring = true;
 
     public SpecialAbilityEditorViewModel(SpecialAbility ability)
     {
@@ -39,6 +43,8 @@ public sealed partial class SpecialAbilityEditorViewModel : EditableViewModel, I
         Fill(ability);
 
         ResetDirty();
+        restoring = false;
+        last = ToAbility();
     }
 
     [ObservableProperty]
@@ -122,14 +128,117 @@ public sealed partial class SpecialAbilityEditorViewModel : EditableViewModel, I
     /// <summary>The edited ability.</summary>
     public SpecialAbility ToAbility() => new(Name, [.. Entries.Select(e => e.ToEntry())]);
 
+    /// <summary>Whether there is an edit to undo.</summary>
+    public bool CanUndo => undo.Count > 0;
+
+    /// <summary>Whether there is an undone edit to redo.</summary>
+    public bool CanRedo => redo.Count > 0;
+
+    /// <summary>Reverts the last ability or entry change.</summary>
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    public void Undo()
+    {
+        if (undo.Count == 0)
+        {
+            return;
+        }
+
+        redo.Push(ToAbility());
+        Restore(undo.Pop());
+        NotifyUndoState();
+    }
+
+    /// <summary>Re-applies the last undone change.</summary>
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    public void Redo()
+    {
+        if (redo.Count == 0)
+        {
+            return;
+        }
+
+        undo.Push(ToAbility());
+        Restore(redo.Pop());
+        NotifyUndoState();
+    }
+
+    /// <inheritdoc/>
+    public override void AcceptChanges()
+    {
+        base.AcceptChanges();
+        last = ToAbility();
+        undo.Clear();
+        redo.Clear();
+        NotifyUndoState();
+    }
+
     /// <summary>Throws away every edit, including added and removed entries.</summary>
     public void Revert()
     {
-        Name = original.Name;
+        Restore(original);
+        undo.Clear();
+        redo.Clear();
+        NotifyUndoState();
+    }
+
+    private void Restore(SpecialAbility ability)
+    {
+        restoring = true;
+        Name = ability.Name;
         Clear();
-        Fill(original);
+        Fill(ability);
         SelectedEntry = null;
-        ResetDirty();
+        restoring = false;
+
+        last = ToAbility();
+        IsDirty = !Same(last, original);
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(ScriptCount));
+        OnPropertyChanged(nameof(Unfaithful));
+    }
+
+    private void CaptureUndo()
+    {
+        if (restoring)
+        {
+            return;
+        }
+
+        SpecialAbility current = ToAbility();
+        if (Same(current, last))
+        {
+            return;
+        }
+
+        undo.Push(last);
+        redo.Clear();
+        last = current;
+        NotifyUndoState();
+    }
+
+    private static bool Same(SpecialAbility left, SpecialAbility right) =>
+        left.Name == right.Name && left.Entries.SequenceEqual(right.Entries);
+
+    private void NotifyUndoState()
+    {
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        ArgumentNullException.ThrowIfNull(e);
+
+        if (e.PropertyName is not null
+            && e.PropertyName != nameof(IsDirty)
+            && IsEdit(e.PropertyName))
+        {
+            CaptureUndo();
+        }
     }
 
     /// <remarks>
@@ -138,7 +247,7 @@ public sealed partial class SpecialAbilityEditorViewModel : EditableViewModel, I
     /// </remarks>
     protected override bool IsEdit(string? propertyName) =>
         propertyName is not (nameof(SelectedEntry) or nameof(Summary) or nameof(ScriptCount)
-                             or nameof(Unfaithful));
+                             or nameof(Unfaithful) or nameof(CanUndo) or nameof(CanRedo));
 
     private void Fill(SpecialAbility ability)
     {
@@ -179,6 +288,7 @@ public sealed partial class SpecialAbilityEditorViewModel : EditableViewModel, I
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(ScriptCount));
         OnPropertyChanged(nameof(Unfaithful));
+        CaptureUndo();
     }
 
     private void OnEntryChanged(object? sender, PropertyChangedEventArgs e)
@@ -196,6 +306,8 @@ public sealed partial class SpecialAbilityEditorViewModel : EditableViewModel, I
             OnPropertyChanged(nameof(ScriptCount));
             OnPropertyChanged(nameof(Unfaithful));
         }
+
+        CaptureUndo();
     }
 
     public void Dispose()

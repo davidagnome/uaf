@@ -247,4 +247,68 @@ public class SpecialAbilityEditorTests
         Assert.NotEmpty(editor.Entries[0].Diagnostics.Errors);
         Assert.True(editor.Entries[1].Diagnostics.Succeeded);
     }
+    [Fact]
+    public void An_ability_rename_can_be_undone_and_redone()
+    {
+        var vm = new SpecialAbilityEditorViewModel(Ability());
+        string was = vm.Name;
+
+        vm.Name = "Renamed";
+        Assert.True(vm.CanUndo);
+
+        vm.UndoCommand.Execute(null);
+        Assert.Equal(was, vm.Name);
+        Assert.False(vm.IsDirty);
+        Assert.True(vm.CanRedo);
+
+        vm.RedoCommand.Execute(null);
+        Assert.Equal("Renamed", vm.Name);
+        Assert.True(vm.IsDirty);
+    }
+
+    [Fact]
+    public void An_entry_edit_is_undoable()
+    {
+        var vm = new SpecialAbilityEditorViewModel(Ability());
+        string was = vm.Entries[0].Value;
+
+        vm.Entries[0].Value += "\n// changed";
+        Assert.True(vm.CanUndo);
+
+        vm.UndoCommand.Execute(null);
+        Assert.Equal(was, vm.Entries[0].Value);
+
+        vm.RedoCommand.Execute(null);
+        Assert.Equal(was + "\n// changed", vm.Entries[0].Value);
+    }
+
+    [Fact]
+    public void Adding_and_removing_entries_is_undoable()
+    {
+        var vm = new SpecialAbilityEditorViewModel(Ability());
+        int was = vm.Entries.Count;
+
+        vm.AddEntryCommand.Execute(null);
+        Assert.Equal(was + 1, vm.Entries.Count);
+
+        vm.UndoCommand.Execute(null);
+        Assert.Equal(was, vm.Entries.Count);
+
+        vm.RedoCommand.Execute(null);
+        Assert.Equal(was + 1, vm.Entries.Count);
+    }
+
+    [Fact]
+    public void Accept_changes_clears_the_undo_history()
+    {
+        var vm = new SpecialAbilityEditorViewModel(Ability());
+        vm.Name = "Renamed";
+        Assert.True(vm.CanUndo);
+
+        vm.AcceptChanges();
+
+        Assert.False(vm.CanUndo);
+        Assert.False(vm.CanRedo);
+        Assert.False(vm.IsDirty);
+    }
 }

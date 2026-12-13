@@ -81,6 +81,10 @@
           <Button Content="Add Line" Command="{Binding AddEntryCommand}" />
           <Button Margin="4,0,0,0" Content="Delete Line"
                   Command="{Binding RemoveEntryCommand}" />
+          <Button Margin="8,0,0,0" Content="Undo" Command="{Binding UndoCommand}"
+                  IsEnabled="{Binding CanUndo}" />
+          <Button Margin="4,0,0,0" Content="Redo" Command="{Binding RedoCommand}"
+                  IsEnabled="{Binding CanRedo}" />
         </StackPanel>
 
         <Grid RowDefinitions="200,4,*">
