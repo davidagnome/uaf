@@ -188,7 +188,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     SettingsPane ??= Watch(new DesignGlobalsViewModel(open));
                     break;
                 case EditorPane.Levels:
-                    LevelsPane ??= Watch(new LevelsViewModel(open));
+                    LevelsPane ??= Watch(new LevelsViewModel(open)
+                    {
+                        ReloadRequested = () =>
+                        {
+                            if (Open(open.Root))
+                            {
+                                SelectedPane = EditorPane.Levels;
+                            }
+                        },
+                    });
                     break;
                 case EditorPane.Events:
                     EventsPane ??= Watch(new EventEditorViewModel(open));

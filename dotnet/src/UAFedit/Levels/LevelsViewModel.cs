@@ -132,6 +132,10 @@ public sealed partial class LevelsViewModel : ObservableObject
         }
     }
 
+    /// <summary>What the last create/duplicate command did, shown at the front of the footer.</summary>
+    [ObservableProperty]
+    private string actionStatus = string.Empty;
+
     /// <summary>What the list's footer says.</summary>
     public string Status
     {
@@ -141,6 +145,11 @@ public sealed partial class LevelsViewModel : ObservableObject
             {
                 $"{Levels.Count} level file{(Levels.Count == 1 ? string.Empty : "s")}",
             };
+
+            if (ActionStatus.Length > 0)
+            {
+                parts.Insert(0, ActionStatus);
+            }
 
             // numLevels is recomputed from the used flags whenever the original's chooser closes
             // (SelectLevel.cpp), so a disagreement means the design was last written by something
@@ -187,4 +196,107 @@ public sealed partial class LevelsViewModel : ObservableObject
             SelectedLevel = entry;
         }
     }
+
+    /// <summary>
+    /// Copies the selected level into the first free level number and updates <c>game.dat</c>.
+    /// </summary>
+    /// <remarks>
+    /// The new level keeps the source's grid, zones, wall sets, step events and events. Event ids
+    /// are level-local, so they need no renumbering. The design is reopened after the write because
+    /// this view model's <see cref="LoadedDesign"/> still holds the old level table; the callback
+    /// is what the shell supplies to do that.
+    /// </remarks>
+    public string DuplicateSelected()
+    {
+        if (SelectedLevel is not { } source)
+        {
+            return "Select a level to duplicate.";
+        }
+
+        if (design.Level(source.Position) is not { } level)
+        {
+            return $"{source.FileName} could not be read whole.";
+        }
+
+        int number = FirstFreeLevelNumber();
+        if (number <= 0)
+        {
+            return "No free level slot.";
+        }
+
+        string fileName = $"Level{number:000}.lvl";
+        string path = Path.Combine(design.Root, "Data", fileName);
+
+        try
+        {
+            var copied = level with { Level = number - 1 };
+            DesignSaver.SaveLevel(design.Root, fileName, copied);
+
+            var game = DesignGlobals.Read(design.Root);
+            var info = game.Global.Levels ?? new LevelInfo(0, new Dictionary<uint, LevelStats>());
+            var levels = new Dictionary<uint, LevelStats>(info.Levels);
+            LevelStats? sourceStats = info.Levels.TryGetValue((uint)source.StatsIndex, out var stats)
+                ? stats
+                : null;
+
+            string name = sourceStats is { Name.Length: > 0 }
+                ? $"{sourceStats.Name} copy"
+                : $"Level {number}";
+
+            LevelStats added = sourceStats is { } original
+                ? original with { Height = level.Height, Width = level.Width, Used = 1, Name = name }
+                : new LevelStats(level.Height, level.Width, 1, 0, 0, name,
+                                 [.. Enumerable.Range(0, 8).Select(i => new EntryPoint(0, i))],
+                                 string.Empty, string.Empty, null, null, null, []);
+
+            levels[(uint)(number - 1)] = added;
+            int declared = Math.Max(info.NumberOfLevels, number);
+
+            DesignGlobals.Write(design.Root, game with
+            {
+                Global = game.Global with
+                {
+                    Levels = new LevelInfo(declared, levels),
+                },
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException
+                                    or InvalidDataException or NotSupportedException
+                                    or InvalidOperationException or ArgumentException)
+        {
+            try { File.Delete(path); } catch (IOException) { }
+
+            return $"Could not duplicate {source.FileName}: {e.Message}";
+        }
+
+        ActionStatus = $"Created {fileName}.";
+        OnPropertyChanged(nameof(Status));
+        ReloadRequested?.Invoke();
+        return ActionStatus;
+    }
+
+    /// <summary>The first level number (one-based) with no file and no used stats row.</summary>
+    private int FirstFreeLevelNumber()
+    {
+        var used = Catalog.Entries
+            .Select(e => e.Number)
+            .Concat(Catalog.Orphans.Where(o => o.ClaimsUsed).Select(o => o.Number))
+            .ToHashSet();
+
+        for (int number = 1; number <= 255; number++)
+        {
+            if (!used.Contains(number))
+            {
+                return number;
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>Called by the shell after a write that changes the design's level table.</summary>
+    public Action? ReloadRequested { get; set; }
+
+    [RelayCommand]
+    private void DuplicateLevel() => ActionStatus = DuplicateSelected();
 }

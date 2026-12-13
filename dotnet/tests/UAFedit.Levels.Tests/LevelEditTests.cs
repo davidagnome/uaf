@@ -252,4 +252,24 @@ public class LevelEditTests : IDisposable
         var level = design.Level(0)!;
         Assert.Equal(5, level.Cells[(1 * level.Width) + 1].WallAt((int)Facing.North));
     }
+
+    [Fact]
+    public void Duplicating_a_level_writes_a_new_file_and_game_dat_row()
+    {
+        using var design = OpenTemplate();
+        var levels = new LevelsViewModel(design);
+        levels.SelectedLevel = levels.Levels[0];
+
+        string result = levels.DuplicateSelected();
+
+        Assert.Contains("Level002.lvl", result, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(scratch, "Data", "Level002.lvl")));
+
+        using var reopened = LoadedDesign.Open(scratch, role: ArchiveRole.Editor);
+        Assert.True(reopened.Globals.Levels is { } table
+                    && table.Levels.ContainsKey(1));
+        var copied = reopened.Level(1);
+        Assert.NotNull(copied);
+        Assert.Equal(1, copied.Level);
+    }
 }
