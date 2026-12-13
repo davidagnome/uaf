@@ -212,15 +212,20 @@ public class EventTownShellTests
     }
 
     [Fact]
-    public void A_taverns_drink_and_listen_are_named()
+    public void A_tavern_with_no_drinks_or_tales_stays_put_without_a_fake_fallthrough()
     {
-        foreach ((int item, string label) in (( int, string )[])[(1, "DRINK"), (2, "LISTEN")])
-        {
-            var runner = Started(Tavern());
-            Choose(runner, item);
+        var drink = Started(Tavern());
+        var drinkStep = Choose(drink, 1);
 
-            Assert.Contains(label, runner.Unimplemented);
-        }
+        Assert.Equal(EventStepKind.Running, drinkStep.Kind);
+        Assert.Null(drink.Unimplemented);
+
+        var listen = Started(Tavern());
+        var listenStep = Choose(listen, 2);
+
+        Assert.Equal(EventStepKind.Running, listenStep.Kind);
+        Assert.Null(listen.Unimplemented);
+        Assert.Empty(listen.Text.Lines);         // no tale to put in the box
     }
 
     [Fact]

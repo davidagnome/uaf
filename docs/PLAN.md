@@ -165,7 +165,7 @@ project honest:
 | Port commits | 422 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean after the modern-template commit | `git status` |
 | C# source | ~114,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,714 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
+| Test suite | **5,719 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
 | CI | last known green at the 2026-11-23 baseline; the new commit has not been pushed | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish`; these predate the November fixes | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -183,7 +183,7 @@ from this baseline. The 2026-11-23 snapshot in the archived plan is historical.
 | **Phase 1 — serialization** | Complete for reading and writing the modern shape | Every file kind round-trips; shipped databases byte-identical; Phase 1 exit met |
 | **Phase 2 — rules/scripting** | GPDL compiler byte-identical to reference; Forth VM runs the shipped AI script; **370 of 386 sub-opcodes implemented**, 2 callable blocked, 14 unnamed/unreachable | `GpdlOracleDiffTests`, `GpdlVirtualMachineTests`, commit `cb329ee` |
 | **Phase 3 — media** | Software framebuffer/blitter, fonts, PNG, audio/MIDI, SDL presentation, movie player abstraction | 399 media tests; headless drivers |
-| **Phase 4 — engine** | Playable: design picker, level walk, events, combat with spells/AI, town services, camp (11/12), party menu (12/12), save/load, character creation; **26 event types exercised by the corpus; 2 types inert (`TavernTales`, `PlayMovieEvent`), none used by a shipped design** | `UAFcore.Tests`, `EventTypeCoverageTests`, manual runs |
+| **Phase 4 — engine** | Playable: design picker, level walk, events, combat with spells/AI, town services, camp (11/12), party menu (12/12), save/load, character creation; **26 event types exercised by the corpus; 1 type inert (`PlayMovieEvent`), none used by a shipped design** | `UAFcore.Tests`, `EventTypeCoverageTests`, manual runs |
 | **Combat treasure** | `COMBAT_TREASURE` staged before a fight now merges into the post-combat spoils (items, money and item XP), and the stage clears on win, loss or flight | `CombatAftermathTests`, `Game.SettleCombat` |
 | **Event writers** | All 42 event types a design can contain write; `InnEvent`/`GPDLEvent` have no serialized shape | `EventWriterCorpusTests`, `RemainingEventWriterTests` |
 | **Legacy level IDs** | `LoadedDesign.Level` upgrades the template's numeric event keys through the design databases; the raw codec refuses without them, by design | `LevelLegacyUpgradeTests` |
@@ -195,6 +195,7 @@ from this baseline. The 2026-11-23 snapshot in the archived plan is historical.
 | **Map editing, first slice** | Wall, blockage, zone, backdrop and step-event brushes/table with per-level undo/redo; wall-slot selection and blockage are shared between the Wall Slots tab and the map toolbar, so a door-art slot can be painted; edits survive switching levels, save and a fresh read | `LevelEditTests` |
 | **Text tokens** | `^D`/`^H`/`^M`, party slots `^1`–`^12`, bare `^`, and global-ASL `^a`–`^z` expand in displayed event text and journal entries; the `^10`–`^12` and `^9`/`^13` edge cases follow the reference's live branch | `TextTokensTests`, `EventTextTests` |
 | **Encounter event** | Menu of five options, `allowedUpClose`/`onlyUpClose` filtering, `DecreaseRange`, zero-range result, and combat/talk/escape chains; the approach sprite is not drawn yet | `EventEncounterTests` |
+| **Tavern tales and services** | `TAVERN_TALES` collectors feed the tavern; FIGHT/DRINK/LISTEN/EXIT work, drinks accumulate trigger points and chain, and tales are told in order or at random with the once-only rule | `EventTavernTests` |
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **Camp QUIT** | Asks `QUIT THE GAME?`; YES stops the run, NO returns to camp | `EventCampTests` |
 | **Combat SPEED** | The 1–9 game-speed menu sets the automatic-fight delay; the setting does not end the turn | `CombatSessionTests`, `UAFcore.App` |
@@ -292,7 +293,7 @@ should not invent a byte-level conversion for it; instead:
 | **PL-08** | Turn undead summary + `TURN_ATTEMPT` hook: `GetAdjSkillValue(Skill_Turn)`, the `SA_Turn` integer table, per-monster `TURN_DATA` (`successDie`, min/max affected, whatToDo, numToTurn), the script hook, and the application half already in `TurnUndead` | Confirmed | P1 | L | PL-22 (skill computation) | A cleric's turn level and per-type counts match the reference; the design's `TURN_ATTEMPT` script filters categories; test |
 | **PL-09** | Level drain (`PreDrainLevel`) | Confirmed | P1 | M | — | Drain and restore across save/load; reference behaviour |
 | **PL-10** | ~~Text token expander (`^D`, `^a`–`^z`)~~ — **done 2026-12-12**: `TextTokens.Expand` implements `PreProcessText`, wired to displayed event text and journal collection | — | — | — | — | `TextTokensTests`, `EventTextTests` |
-| **PL-11** | **`EncounterEvent` done 2026-12-12:** the five-option menu, distance filtering, `DecreaseRange`, zero-range result and speed-dependent escape/combat branches execute and chain. **Still open:** the approach sprite/visual and `TavernTales` (which is still inert until the tavern's drink/listen screens consume its tales) | Partial | P1 | M | — | Both execute and chain; visual |
+| **PL-11** | ~~`EncounterEvent` (monsters approach) and `TavernTales` inert~~ — **done 2026-12-12**: the encounter menu, distance filtering and speed branches execute; `TavernTales` collectors feed the tavern, and DRINK/LISTEN consume the tales. The approach sprite is still not drawn | — | — | — | — | `EventEncounterTests`, `EventTavernTests` |
 | **PL-12** | `PlayMovieEvent` + FFmpeg playback | Confirmed | P1 | M | MD-01 | Movie plays, skips, or degrades cleanly without FFmpeg |
 | **PL-13** | Several events sharing one cell (`EVENT_CONTROL` cell chain) | Confirmed | P1 | S/M | — | All events on a cell fire in order; test |
 | **PL-14** | `GenerateOutdoorCombatMap` and wilderness tile groups (`DBL_HIGH_*`/`SGL_HIGH_*`, 100–134) | Confirmed | P1 | L | — | Outdoor encounters generate a wilderness map; synthetic/corpus test |
@@ -536,7 +537,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,714 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,719 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |

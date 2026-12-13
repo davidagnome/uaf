@@ -191,7 +191,8 @@ public sealed class EventRunner
             SmallTownEvent town => BeginSmallTown(town, anchors),
             CampEvent camp => BeginCamp(camp, anchors),
             TrainingHallEvent hall => BeginTrainingHall(hall, anchors),
-            TavernEvent tavern => BeginTownMenu(TavernMenu, tavern.Base.Text, anchors),
+            TavernEvent tavern => BeginTavern(tavern, anchors),
+            TavernTalesEvent tales => BeginTavernTales(tales),
             EncounterEvent encounter => BeginEncounter(encounter, anchors),
             ShopEvent shop => BeginShop(shop, anchors),
             VaultEvent vault => BeginTownMenu(VaultMenu, vault.Base.Text, anchors),
@@ -327,6 +328,23 @@ public sealed class EventRunner
     /// <summary>The tavern's menu (<c>TavernMenu</c>, <c>GameMenu.cpp:743</c>).</summary>
     private static readonly (string Label, int Shortcut)[] TavernMenu =
         [("FIGHT", 0), ("DRINK", 0), ("LISTEN", 0), ("EXIT", 1)];
+
+    /// <summary><c>TTF_CUMULATIVE</c> (<c>GameEvent.h:2543</c>) — keep the tales already held.</summary>
+    private const uint TavernTalesCumulative = 0x00000001;
+
+    /// <summary>A tale currently in the tavern's <c>tavernTales</c> array.</summary>
+    private sealed class TavernRumor(string text)
+    {
+        public string Text { get; } = text;
+
+        /// <summary>How many times it has been told this visit.</summary>
+        public int Count { get; set; }
+    }
+
+    private readonly List<TavernRumor> tavernRumors = [];
+    private int lastRumor = -1;
+    private int drinkPoints;
+    private bool tavernDrinking;
 
     /// <summary>The shop's menu (<c>ShopMenu</c>, <c>GameMenu.cpp:652</c>).</summary>
     private static readonly (string Label, int Shortcut)[] ShopMenu =
@@ -1672,6 +1690,73 @@ public sealed class EventRunner
             : EventStep.Finished;
     }
 
+    /// <summary>
+    /// <c>TAVERN::OnInitialEvent</c> (<c>RunEvent.cpp:9662</c>) — the tavern's own tales join the
+    /// runtime list, then the main menu opens.
+    /// </summary>
+    private EventStep BeginTavern(TavernEvent tavern, MenuAnchors anchors)
+    {
+        foreach (Tale tale in tavern.Tales)
+        {
+            if (!string.IsNullOrWhiteSpace(tale.Text))
+            {
+                tavernRumors.Add(new TavernRumor(tale.Text));
+            }
+        }
+
+        // "n = tavernTales.NumTale(); ... tale.count = 0;" -- entering resets every count,
+        // including the ones a previous TavernTales event left behind.
+        foreach (TavernRumor rumor in tavernRumors)
+        {
+            rumor.Count = 0;
+        }
+
+        tavernDrinking = false;
+        return ShowTavernMenu(tavern, anchors);
+    }
+
+    /// <summary>
+    /// <c>TAVERN_TALES::OnInitialEvent</c> (<c>RunEvent.cpp:9632</c>) — collect tales and chain.
+    /// </summary>
+    /// <remarks>
+    /// The event is obsolete as an authoring surface (tales live on <c>TAVERN</c> now) but a
+    /// converted design can still contain one. It draws nothing; its only job is to append to the
+    /// same runtime list the tavern reads.
+    /// </remarks>
+    private EventStep BeginTavernTales(TavernTalesEvent tales)
+    {
+        if ((tales.Flags & TavernTalesCumulative) == 0)
+        {
+            tavernRumors.Clear();
+        }
+
+        foreach (TavernTale tale in tales.Tales)
+        {
+            if (!string.IsNullOrWhiteSpace(tale.Text))
+            {
+                tavernRumors.Add(new TavernRumor(tale.Text));
+            }
+        }
+
+        return Complete(happened: true);
+    }
+
+    /// <summary>Rebuilds the tavern's FIGHT/DRINK/LISTEN/EXIT menu.</summary>
+    private EventStep ShowTavernMenu(TavernEvent tavern, MenuAnchors anchors)
+    {
+        Menu.Reset();
+        SetupFixedMenu(anchors, null, MenuOrientation.Horizontal, TavernMenu);
+        escapeSelects = TavernMenu.Length - 1;
+
+        // The two services the event can switch off; LISTEN has no flag.
+        Menu.SetItemEnabled(0, tavern.AllowFights != 0);
+        Menu.SetItemEnabled(1, tavern.AllowDrinks != 0);
+        Menu.SetCurrentItem(0);                  // skips a disabled FIGHT/DRINK
+
+        ShowText(tavern.Base.Text);
+        return EventStep.Running;
+    }
+
     /// <summary><c>TAVERN::OnKeypress</c> (<c>RunEvent.cpp:9755</c>).</summary>
     /// <remarks>
     /// <b>FIGHT is the one town entry that chains rather than pushing a screen</b>, and it has a
@@ -1681,20 +1766,169 @@ public sealed class EventRunner
     /// </remarks>
     private EventStep ChooseTavern(TavernEvent tavern)
     {
-        if (Menu.ActiveItem == 0)
+        if (tavernDrinking)
         {
-            if (tavern.FightChain == 0 || IsValidEvent?.Invoke(tavern.FightChain) == false)
+            return ChooseDrink(tavern);
+        }
+
+        switch (Menu.ActiveItem)
+        {
+            case 0:                              // FIGHT
+                if (tavern.FightChain == 0 || IsValidEvent?.Invoke(tavern.FightChain) == false)
+                {
+                    ShowText(NoOneToFight);
+                    return EventStep.Running;
+                }
+
+                Current = null;
+                return EventStep.To(tavern.FightChain);
+
+            case 1:                              // DRINK
+                return tavern.AllowDrinks == 0 || !tavern.Drinks.Any(d => d.Name.Length > 0)
+                    ? EventStep.Running
+                    : BeginDrinkMenu(tavern);
+
+            case 2:                              // LISTEN
+                return Listen(tavern);
+
+            case 3:                              // EXIT
+                tavernRumors.Clear();
+                BackupRequested = tavern.ForceExit != 0;
+                return Complete(happened: true);
+
+            default:
+                return EventStep.Running;
+        }
+    }
+
+    /// <summary>The drink picker (<c>TASK_TavernDrink</c>, <c>RunEvent.cpp:9934</c>).</summary>
+    private EventStep BeginDrinkMenu(TavernEvent tavern)
+    {
+        const int maxDrinks = 5;
+        var entries = new (string Label, int Shortcut)[maxDrinks + 1];
+        for (int i = 0; i < maxDrinks; i++)
+        {
+            string name = i < tavern.Drinks.Count ? tavern.Drinks[i].Name : string.Empty;
+            entries[i] = (name.Length > 0 ? name : " ", 0);
+        }
+
+        entries[maxDrinks] = ("DONE", 1);
+
+        Menu.Reset();
+        SetupFixedMenu(lastAnchors, null, MenuOrientation.Horizontal, entries);
+        for (int i = 0; i < maxDrinks; i++)
+        {
+            Menu.SetItemEnabled(i, entries[i].Label != " ");
+        }
+
+        escapeSelects = maxDrinks;               // Escape selects DONE
+        Menu.SetCurrentItem(0);
+        tavernDrinking = true;
+        ShowText("What is your pleasure?");
+        return EventStep.Running;
+    }
+
+    /// <summary><c>TASK_TavernDrink</c>'s selection.</summary>
+    private EventStep ChooseDrink(TavernEvent tavern)
+    {
+        int index = Menu.ActiveItem;
+        if (index >= 0 && index < 5 && index < tavern.Drinks.Count)
+        {
+            Drink drink = tavern.Drinks[index];
+            if (drink.Name.Length > 0)
             {
-                ShowText(NoOneToFight);
+                ShowText($"You drink some {drink.Name}.");
+
+                if (tavern.DrinkPointTrigger > 0)
+                {
+                    drinkPoints += drink.Points;
+                    if (drinkPoints >= tavern.DrinkPointTrigger
+                        && tavern.DrinkChain > 0
+                        && IsValidEvent?.Invoke(tavern.DrinkChain) != false)
+                    {
+                        Current = null;
+                        return EventStep.To(tavern.DrinkChain);
+                    }
+                }
+            }
+
+            return EventStep.Running;
+        }
+
+        if (index == 5)                          // DONE
+        {
+            tavernDrinking = false;
+            return ShowTavernMenu(tavern, lastAnchors);
+        }
+
+        return EventStep.Running;
+    }
+
+    /// <summary>
+    /// LISTEN (<c>TAVERN::OnKeypress</c>, <c>RunEvent.cpp:9828</c>) — in order or random, with
+    /// the optional once-only rule.
+    /// </summary>
+    private EventStep Listen(TavernEvent tavern)
+    {
+        bool onceOnly = tavern.EachTaleOnceOnly != 0;
+
+        if (tavern.TaleOrder == 0)               // InOrderTales
+        {
+            TavernRumor? next = NextRumorInOrder(onceOnly);
+            if (next is null)
+            {
+                Text.Clear();
                 return EventStep.Running;
             }
 
-            Current = null;
-            return EventStep.To(tavern.FightChain);
+            next.Count++;
+            ShowText(next.Text);
+            return EventStep.Running;
         }
 
-        return ChooseTownItem(TavernMenu, tavern.ForceExit);
+        var usable = tavernRumors
+            .Where(r => IsUsableRumor(r, onceOnly))
+            .ToList();
+
+        if (usable.Count == 0)
+        {
+            ShowText("This seems to be a quiet crowd");
+            return EventStep.Running;
+        }
+
+        int pick = Math.Clamp(RollPercent?.Invoke(usable.Count) ?? 1, 1, usable.Count) - 1;
+        TavernRumor chosen = usable[pick];
+        chosen.Count++;
+        ShowText(chosen.Text);
+        return EventStep.Running;
     }
+
+    /// <summary>The in-order tale search, including its wrap and "no usable tale" result.</summary>
+    private TavernRumor? NextRumorInOrder(bool onceOnly)
+    {
+        int count = tavernRumors.Count;
+        if (count == 0)
+        {
+            return null;
+        }
+
+        int start = lastRumor < 0 ? 0 : (lastRumor + 1) % count;
+        for (int step = 0; step < count; step++)
+        {
+            int index = (start + step) % count;
+            if (IsUsableRumor(tavernRumors[index], onceOnly))
+            {
+                lastRumor = index;
+                return tavernRumors[index];
+            }
+        }
+
+        lastRumor = -1;
+        return null;
+    }
+
+    private static bool IsUsableRumor(TavernRumor rumor, bool onceOnly) =>
+        rumor.Text.Length > 0 && (!onceOnly || rumor.Count == 0);
 
     /// <summary>What a tavern says when its brawl chains to nothing (<c>RunEvent.cpp:9782</c>).</summary>
     public const string NoOneToFight = "Everyone runs away. There's no one to fight!";
