@@ -258,4 +258,45 @@ public class EventEditorEditingTests
 
         Assert.Equal(65001, editor.EditedEvents[0].Base.Control.PartyX);
     }
+
+    [Fact]
+    public void An_event_edit_can_be_undone_and_redone()
+    {
+        var editor = Editor();
+        editor.SelectedEvent = editor.Events[0];
+
+        var text = editor.TextFields.OfType<EventTextFieldViewModel>()
+                                    .First(f => f.Label == "Text");
+
+        string startedAs = text.Value;
+        text.Value = "something else";
+        Assert.True(editor.CanUndo);
+
+        editor.UndoCommand.Execute(null);
+        Assert.Equal(startedAs, editor.Events[0].Body.Base.Text);
+        Assert.False(editor.IsDirty);
+        Assert.True(editor.CanRedo);
+
+        editor.RedoCommand.Execute(null);
+        Assert.Equal("something else", editor.Events[0].Body.Base.Text);
+        Assert.True(editor.IsDirty);
+    }
+
+    [Fact]
+    public void Accepting_changes_clears_the_event_undo_history()
+    {
+        var editor = Editor();
+        editor.SelectedEvent = editor.Events[0];
+
+        var text = editor.TextFields.OfType<EventTextFieldViewModel>()
+                                    .First(f => f.Label == "Text");
+        text.Value = "something else";
+        Assert.True(editor.CanUndo);
+
+        editor.AcceptChanges();
+
+        Assert.False(editor.CanUndo);
+        Assert.False(editor.CanRedo);
+        Assert.False(editor.IsDirty);
+    }
 }

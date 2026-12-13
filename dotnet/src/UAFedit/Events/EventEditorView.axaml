@@ -150,6 +150,10 @@
                 IsVisible="{Binding IsDirty}">
           <TextBlock Text="edited" />
         </Border>
+        <Button Content="Undo" Command="{Binding UndoCommand}"
+                IsEnabled="{Binding CanUndo}" />
+        <Button Content="Redo" Command="{Binding RedoCommand}"
+                IsEnabled="{Binding CanRedo}" />
       </StackPanel>
     </Border>
 

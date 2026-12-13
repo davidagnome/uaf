@@ -134,6 +134,9 @@ public sealed partial class EventEditorViewModel : ObservableObject, IEventField
     /// <summary>The index the loaded level came from, so its edits can be stashed under it.</summary>
     private int? loadedIndex;
 
+    private readonly Stack<IReadOnlyList<IGameEvent>> undo = [];
+    private readonly Stack<IReadOnlyList<IGameEvent>> redo = [];
+
     /// <summary>The level as read, kept so a save can put the edited bodies back into it.</summary>
     /// <remarks>
     /// The bodies alone are not enough to write a file: a level is a cell grid, zones, step
@@ -221,6 +224,9 @@ public sealed partial class EventEditorViewModel : ObservableObject, IEventField
         // reads as clean.
         original = [.. Events.Select(e => e.Body)];
         IsDirty = false;
+        undo.Clear();
+        redo.Clear();
+        NotifyUndoState();
 
         OnPropertyChanged(nameof(HasUnsavedLevels));
     }
@@ -296,16 +302,50 @@ public sealed partial class EventEditorViewModel : ObservableObject, IEventField
     /// <summary>The event being edited, or null when nothing is selected.</summary>
     public IGameEvent? Current => SelectedEvent?.Body;
 
+    /// <summary>Whether there is an event edit to undo.</summary>
+    public bool CanUndo => undo.Count > 0;
+
+    /// <summary>Whether there is an undone event edit to redo.</summary>
+    public bool CanRedo => redo.Count > 0;
+
+    /// <summary>Reverts the last event edit.</summary>
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    public void Undo()
+    {
+        if (undo.Count == 0)
+        {
+            return;
+        }
+
+        redo.Push(EditedEvents);
+        Restore(undo.Pop());
+    }
+
+    /// <summary>Re-applies the last undone event edit.</summary>
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    public void Redo()
+    {
+        if (redo.Count == 0)
+        {
+            return;
+        }
+
+        undo.Push(EditedEvents);
+        Restore(redo.Pop());
+    }
+
     /// <summary>Takes an edited record and re-derives everything that depends on it.</summary>
     public void Apply(IGameEvent updated)
     {
         ArgumentNullException.ThrowIfNull(updated);
 
-        if (SelectedEvent is not { } row)
+        if (SelectedEvent is not { } row || Equals(row.Body, updated))
         {
             return;
         }
 
+        undo.Push(EditedEvents);
+        redo.Clear();
         row.Body = updated;
 
         // Records compare structurally, so an edit undone leaves the row clean again.
@@ -315,6 +355,31 @@ public sealed partial class EventEditorViewModel : ObservableObject, IEventField
 
         RefreshRelevance();
         RebuildChains();
+        NotifyUndoState();
+    }
+
+    private void Restore(IReadOnlyList<IGameEvent> bodies)
+    {
+        for (int i = 0; i < Events.Count && i < bodies.Count; i++)
+        {
+            EventListItemViewModel row = Events[i];
+            row.Body = bodies[i];
+            row.IsModified = i >= original.Count || !Equals(original[i], bodies[i]);
+        }
+
+        IsDirty = Events.Any(e => e.IsModified);
+        OnPropertyChanged(nameof(HasUnsavedLevels));
+        Rebuild();
+        RebuildChains();
+        NotifyUndoState();
+    }
+
+    private void NotifyUndoState()
+    {
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Whether an id names an event of this level.</summary>
@@ -372,6 +437,9 @@ public sealed partial class EventEditorViewModel : ObservableObject, IEventField
         loadedIndex = null;
         SelectedEvent = null;
         IsDirty = false;
+        undo.Clear();
+        redo.Clear();
+        NotifyUndoState();
         Rebuild();
     }
 
@@ -420,6 +488,7 @@ public sealed partial class EventEditorViewModel : ObservableObject, IEventField
 
         RefreshRelevance();
         RebuildChains();
+        NotifyUndoState();
     }
 
     private void Fill(ObservableCollection<EventFieldViewModel> target,
