@@ -119,6 +119,61 @@ public class ItemDatabaseTests
     }
 
     [Fact]
+    public void A_field_edit_can_be_undone_and_redone()
+    {
+        using var design = DatabaseCorpus.Open();
+        if (design is null)
+        {
+            return;
+        }
+
+        var editor = new ItemDatabaseViewModel(design);
+        var item = editor.All[0];
+        int original = item.Cost;
+        string originalName = item.UniqueName;
+
+        item.Cost = original + 137;
+        item.UniqueName = originalName + "_changed";
+
+        Assert.True(item.CanUndo);
+        Assert.True(item.IsDirty);
+
+        item.UndoCommand.Execute(null);
+        Assert.Equal(originalName, item.UniqueName);
+        Assert.Equal(original + 137, item.Cost);
+
+        item.UndoCommand.Execute(null);
+        Assert.Equal(original, item.Cost);
+        Assert.False(item.IsDirty);
+        Assert.True(item.CanRedo);
+
+        item.RedoCommand.Execute(null);
+        Assert.Equal(original + 137, item.Cost);
+        Assert.True(item.IsDirty);
+    }
+
+    [Fact]
+    public void Saving_a_record_clears_the_undo_history()
+    {
+        using var design = DatabaseCorpus.Open();
+        if (design is null)
+        {
+            return;
+        }
+
+        var editor = new ItemDatabaseViewModel(design);
+        var item = editor.All[0];
+        item.Cost += 1;
+        Assert.True(item.CanUndo);
+
+        editor.AcceptChanges();
+
+        Assert.False(item.CanUndo);
+        Assert.False(item.CanRedo);
+        Assert.False(item.IsDirty);
+    }
+
+    [Fact]
     public void The_ammo_type_list_is_carried_into_the_read_back_database()
     {
         using var design = DatabaseCorpus.Open();

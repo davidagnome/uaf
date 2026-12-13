@@ -96,6 +96,31 @@ public class MonsterDatabaseTests
         Assert.All(editor.All.Skip(1), e => Assert.False(e.IsDirty));
     }
 
+    [Fact]
+    public void A_monster_field_edit_undoes_and_redoes()
+    {
+        using var design = DatabaseCorpus.Open();
+        if (design is null)
+        {
+            return;
+        }
+
+        var editor = new MonsterDatabaseViewModel(design);
+        var monster = editor.All[0];
+        int was = monster.ArmorClass;
+
+        monster.ArmorClass = was + 2;
+        Assert.True(monster.CanUndo);
+
+        monster.UndoCommand.Execute(null);
+        Assert.Equal(was, monster.ArmorClass);
+        Assert.False(monster.IsDirty);
+
+        monster.RedoCommand.Execute(null);
+        Assert.Equal(was + 2, monster.ArmorClass);
+        Assert.True(monster.IsDirty);
+    }
+
     /// <summary>A field goes through the form and comes back the same.</summary>
     [Fact]
     public void A_field_round_trips_through_the_form()

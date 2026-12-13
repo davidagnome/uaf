@@ -89,6 +89,7 @@ public sealed partial class MonsterEditorViewModel : RecordEditorViewModel<Monst
 
         Attacks.CollectionChanged += OnAttacksChanged;
         Load(record);
+        FinishLoad();
     }
 
     // ---- Identity -----------------------------------------------------------------------------

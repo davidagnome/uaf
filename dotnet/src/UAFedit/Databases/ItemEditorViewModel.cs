@@ -69,6 +69,7 @@ public sealed partial class ItemEditorViewModel : RecordEditorViewModel<ItemReco
         }
 
         Load(record);
+        FinishLoad();
     }
 
     /// <summary>The design's baseclasses, ticked where this item names them.</summary>

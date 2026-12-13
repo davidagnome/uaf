@@ -33,6 +33,10 @@
           <Button Content="Duplicate" Command="{Binding DuplicateCommand}" />
           <Button Content="Delete" Command="{Binding DeleteCommand}" />
           <Button Content="Revert" Command="{Binding RevertSelectedCommand}" />
+          <Button Content="Undo" Command="{Binding Selected.UndoCommand}"
+                  IsEnabled="{Binding Selected.CanUndo}" />
+          <Button Content="Redo" Command="{Binding Selected.RedoCommand}"
+                  IsEnabled="{Binding Selected.CanRedo}" />
         </StackPanel>
       </DockPanel>
     </Border>

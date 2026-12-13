@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace UAFedit.Databases;
 
@@ -30,7 +31,7 @@ namespace UAFedit.Databases;
 /// instance when the contents match.
 /// </para>
 /// </remarks>
-public abstract class RecordEditorViewModel<TRecord> : ObservableObject
+public abstract partial class RecordEditorViewModel<TRecord> : ObservableObject
     where TRecord : class, IEquatable<TRecord>
 {
     /// <summary>
@@ -39,6 +40,10 @@ public abstract class RecordEditorViewModel<TRecord> : ObservableObject
     private readonly string[] derived;
 
     private TRecord original;
+    private TRecord lastCommitted;
+    private readonly Stack<TRecord> undo = [];
+    private readonly Stack<TRecord> redo = [];
+    private bool restoring = true;
 
     /// <param name="alsoDerived">
     /// Further computed properties of the concrete form — cross-field warnings, mostly. They join
@@ -50,10 +55,11 @@ public abstract class RecordEditorViewModel<TRecord> : ObservableObject
         ArgumentNullException.ThrowIfNull(alsoDerived);
 
         original = record;
+        lastCommitted = record;
         derived =
         [
             nameof(Record), nameof(IsDirty), nameof(Title), nameof(Subtitle), nameof(HasSubtitle),
-            nameof(Original), .. alsoDerived,
+            nameof(Original), nameof(CanUndo), nameof(CanRedo), .. alsoDerived,
         ];
     }
 
@@ -87,8 +93,11 @@ public abstract class RecordEditorViewModel<TRecord> : ObservableObject
     /// <summary>Throws away every edit, back to <see cref="Original"/>.</summary>
     public void Revert()
     {
-        Load(original);
-        RaiseDerived();
+        Restore(original);
+        undo.Clear();
+        redo.Clear();
+        lastCommitted = original;
+        NotifyUndoState();
     }
 
     /// <summary>
@@ -101,7 +110,103 @@ public abstract class RecordEditorViewModel<TRecord> : ObservableObject
     public void AcceptChanges()
     {
         original = Build();
+        lastCommitted = original;
+        undo.Clear();
+        redo.Clear();
+        NotifyUndoState();
         RaiseDerived();
+    }
+
+    /// <summary>Whether there is an edit to undo.</summary>
+    public bool CanUndo => undo.Count > 0;
+
+    /// <summary>Whether there is an undone edit to redo.</summary>
+    public bool CanRedo => redo.Count > 0;
+
+    /// <summary>Reverts the last field change.</summary>
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    public void Undo()
+    {
+        if (undo.Count == 0)
+        {
+            return;
+        }
+
+        TRecord current = Build();
+        TRecord previous = undo.Pop();
+        redo.Push(current);
+        Restore(previous);
+        lastCommitted = previous;
+        NotifyUndoState();
+    }
+
+    /// <summary>Re-applies the last undone field change.</summary>
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    public void Redo()
+    {
+        if (redo.Count == 0)
+        {
+            return;
+        }
+
+        TRecord current = Build();
+        TRecord next = redo.Pop();
+        undo.Push(current);
+        Restore(next);
+        lastCommitted = next;
+        NotifyUndoState();
+    }
+
+    /// <summary>
+    /// Marks the end of the initial load so the constructor's field assignments are not undoable.
+    /// </summary>
+    /// <remarks>
+    /// Derived constructors call this after their <c>Load</c>. The base constructor cannot know
+    /// when that is, and setting the flag only in the constructor would leave every initial load
+    /// on the undo stack.
+    /// </remarks>
+    protected void FinishLoad()
+    {
+        restoring = false;
+        lastCommitted = Build();
+        undo.Clear();
+        redo.Clear();
+        NotifyUndoState();
+    }
+
+    private void Restore(TRecord record)
+    {
+        restoring = true;
+        Load(record);
+        restoring = false;
+        RaiseDerived();
+    }
+
+    private void CaptureUndo()
+    {
+        if (restoring)
+        {
+            return;
+        }
+
+        TRecord current = Build();
+        if (current.Equals(lastCommitted))
+        {
+            return;
+        }
+
+        undo.Push(lastCommitted);
+        redo.Clear();
+        lastCommitted = current;
+        NotifyUndoState();
+    }
+
+    private void NotifyUndoState()
+    {
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>
@@ -160,6 +265,7 @@ public abstract class RecordEditorViewModel<TRecord> : ObservableObject
             return;
         }
 
+        CaptureUndo();
         RaiseDerived();
     }
 }
