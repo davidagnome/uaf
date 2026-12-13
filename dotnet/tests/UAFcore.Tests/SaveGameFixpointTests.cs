@@ -21,7 +21,7 @@ public class SaveGameFixpointTests : IDisposable
         }
     }
 
-    public static IEnumerable<object[]> Designs()
+    private static DirectoryInfo? RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "Shared")))
@@ -29,7 +29,12 @@ public class SaveGameFixpointTests : IDisposable
             dir = dir.Parent;
         }
 
-        if (dir is null)
+        return dir;
+    }
+
+    public static IEnumerable<object[]> Designs()
+    {
+        if (RepoRoot() is not { } dir)
         {
             yield break;
         }
@@ -41,8 +46,7 @@ public class SaveGameFixpointTests : IDisposable
                  })
         {
             string root = Path.Combine(dir.FullName, "reference", relative);
-            if (Directory.Exists(Path.Combine(root, "Data"))
-                || File.Exists(Path.Combine(root, "game.dat")))
+            if (Directory.Exists(Path.Combine(root, "Data")))
             {
                 yield return [root];
             }
@@ -51,7 +55,34 @@ public class SaveGameFixpointTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Designs))]
-    public void Save_load_save_is_a_fixpoint(string root)
+    public void Save_load_save_is_a_fixpoint(string root) => AssertFixpoint(root);
+
+    /// <summary>
+    /// The upstream 5.28 data set is a bare <c>game.dat</c> folder, not a <c>Data/</c> design;
+    /// give it one in the scratch tree and run the same fixpoint.
+    /// </summary>
+    [Fact]
+    public void The_upstream_data_set_is_a_fixpoint()
+    {
+        if (RepoRoot() is not { } repo)
+        {
+            return;
+        }
+
+        string source = Path.Combine(repo.FullName, "reference", "dc-default", "data-files");
+        if (!File.Exists(Path.Combine(source, "game.dat")))
+        {
+            return;
+        }
+
+        string root = Path.Combine(scratch, "dc-default");
+        Directory.CreateDirectory(root);
+        Directory.CreateSymbolicLink(Path.Combine(root, "Data"), source);
+
+        AssertFixpoint(root);
+    }
+
+    private void AssertFixpoint(string root)
     {
         using var design = LoadedDesign.Open(root);
         var game = new Game(design);
