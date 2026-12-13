@@ -1,0 +1,27 @@
+site_name: Dungeon Craft
+site_description: The .NET 10 port of Dungeon Craft / Unlimited Adventures
+docs_dir: docs
+site_dir: site
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+plugins:
+  - search
+nav:
+  - Home: index.md
+  - Plan: PLAN.md
+  - Status matrix: status-matrix.md
+  - File format: SERIALIZATION.md
+  - Migration: MIGRATION.md
+  - Performance: PERFORMANCE.md
+  - Screenshots: SCREENSHOTS.md
+  - Contributing: CONTRIBUTING.md
+  - Old plan redirect: PORTING-PLAN.md

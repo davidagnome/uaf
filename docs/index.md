@@ -1,0 +1,20 @@
+# Dungeon Craft
+
+This is the .NET 10 cross-platform port of Dungeon Craft and Forgotten Realms: Unlimited
+Adventures. The original Windows C++ implementation remains in the repository as the oracle.
+
+- **Game:** `UAFcoreApp`, on SDL3
+- **Editor:** `UAFedit`, on Avalonia
+- **Format layer:** `UAF.Serialization`, byte-compatible with the original design files
+
+## Start here
+
+- [Plan and remaining work](PLAN.md)
+- [Generated status matrix](status-matrix.md)
+- [Design migration](MIGRATION.md)
+- [File-format reference](SERIALIZATION.md)
+- [Contributing](CONTRIBUTING.md)
+- [Performance baseline](PERFORMANCE.md)
+- [Screenshot review](SCREENSHOTS.md)
+
+The source and issue tracker live at <https://github.com/grannypron/uaf>.

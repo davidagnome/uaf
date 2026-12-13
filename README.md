@@ -49,5 +49,5 @@ Self-contained packages for Windows, macOS and Linux are produced by `tools/publ
 * https://sourceforge.net/projects/uaf/ — project homepage and news
 * https://forums.goldbox.games/index.php — forum
 * https://gitter.im/uaf-gitter/community — chat room
-* https://grannypron.github.io/uaf/ — GitHub Pages documentation (deploy action is set up, but
-  this is not fully working yet)
+* https://grannypron.github.io/uaf/ — documentation site built with MkDocs and deployed by the
+  `Docs` workflow from `docs/`

@@ -408,7 +408,7 @@ verify XMI variants first.
 | **RE-05** | First-run/error UX (design picker, missing config, bad design) | Partial | P1 | S | — | A new user can open a design without reading a log |
 | **RE-06** | ~~Crash logs and diagnostics~~ — **done 2026-12-13**: both hosts install `CrashLog.Install`, which appends the exception, runtime and OS to `UAFCrash.txt` beside the app (falling back to the user application-data folder) | — | — | — | — | `CrashLogTests` |
 | **RE-07** | ~~License notices/source offer (GPL v2, optional FFmpeg GPL v3)~~ — **done 2026-12-13**: `THIRD-PARTY-NOTICES.md` lists the runtime/UI/media/test dependencies, the GPL v2 source offer and the FFmpeg optional-assembly policy | — | — | — | — | `THIRD-PARTY-NOTICES.md` |
-| **RE-08** | README, docs site, contributor guide. **Contributor guide done 2026-12-13:** `docs/CONTRIBUTING.md` covers build, test, oracle, layout and change rules. **Still open:** the published docs site | Partial | P0 | M | — | A new contributor can build/test in one page |
+| **RE-08** | ~~README, docs site, contributor guide~~ — **done 2026-12-13**: `docs/CONTRIBUTING.md` covers build/test/oracle, and `.github/workflows/pages.yml` builds the MkDocs site and deploys it to GitHub Pages from `master` (Pages must use the GitHub Actions source) | — | — | — | — | `docs/CONTRIBUTING.md`, `.github/workflows/pages.yml` |
 | **RE-09** | Beta program and feedback | Confirmed | P1 | ongoing | — | Designers test real modules; issues triaged |
 | **RE-10** | 1.0 release checklist | Confirmed | P0 | S | all | Checklist signed; no P0 open |
 

@@ -379,3 +379,6 @@ probe.json
 dev-screenshots/
 /.claude
 .wine-check/
+
+# MkDocs output
+site/
