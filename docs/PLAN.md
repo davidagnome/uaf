@@ -165,7 +165,7 @@ project honest:
 | Port commits | 455 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean after the modern-template commit | `git status` |
 | C# source | ~114,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,745 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
+| Test suite | **5,747 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
 | CI | last known green at the 2026-11-23 baseline; the new commit has not been pushed | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish`; these predate the November fixes | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -406,7 +406,7 @@ verify XMI variants first.
 | **RE-03** | Windows MSIX/signing | Confirmed | P1 | M | RE-01 | Signed installer or zip with SmartScreen reputation plan |
 | **RE-04** | Linux AppImage/Flatpak | Confirmed | P1 | M | RE-01 | At least one portable package; both if time |
 | **RE-05** | First-run/error UX (design picker, missing config, bad design) | Partial | P1 | S | — | A new user can open a design without reading a log |
-| **RE-06** | Crash logs and diagnostics | Confirmed | P1 | S | — | A crash writes a useful report and does not lose data |
+| **RE-06** | ~~Crash logs and diagnostics~~ — **done 2026-12-13**: both hosts install `CrashLog.Install`, which appends the exception, runtime and OS to `UAFCrash.txt` beside the app (falling back to the user application-data folder) | — | — | — | — | `CrashLogTests` |
 | **RE-07** | ~~License notices/source offer (GPL v2, optional FFmpeg GPL v3)~~ — **done 2026-12-13**: `THIRD-PARTY-NOTICES.md` lists the runtime/UI/media/test dependencies, the GPL v2 source offer and the FFmpeg optional-assembly policy | — | — | — | — | `THIRD-PARTY-NOTICES.md` |
 | **RE-08** | README, docs site, contributor guide. **Contributor guide done 2026-12-13:** `docs/CONTRIBUTING.md` covers build, test, oracle, layout and change rules. **Still open:** the published docs site | Partial | P0 | M | — | A new contributor can build/test in one page |
 | **RE-09** | Beta program and feedback | Confirmed | P1 | ongoing | — | Designers test real modules; issues triaged |
@@ -542,7 +542,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,745 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,747 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |

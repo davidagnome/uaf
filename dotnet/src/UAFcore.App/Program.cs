@@ -1,7 +1,10 @@
 using System.Diagnostics;
+using UAF.Common;
 using UAF.Media;
 using UAF.Media.Sdl;
 using UAFcore;
+
+CrashLog.Install(AppContext.BaseDirectory);
 
 // The first executable in this port. Everything it does is a thin wiring of pieces that are
 // individually tested: LoadedDesign reads the design, Game holds the state and draws into a
