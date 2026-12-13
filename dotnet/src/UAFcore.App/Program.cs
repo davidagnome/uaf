@@ -104,6 +104,7 @@ if (dumpPath is not null)
 
 using var presenter = new SdlPresenter(640, 480, $"UAFcore — {design.Name}");
 var input = new SdlInputSource(640, 480);
+bool fullscreen = false;
 
 presenter.Present(game.Render());
 
@@ -114,6 +115,14 @@ while (game.Running)
     bool dirty = false;
     while (input.TryPoll(out var next))
     {
+        if (WindowInput.TogglesFullscreen(next))
+        {
+            fullscreen = !fullscreen;
+            presenter.SetFullscreen(fullscreen);
+            dirty = true;
+            continue;
+        }
+
         dirty |= game.Update(next);
     }
 
