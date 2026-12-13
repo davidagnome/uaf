@@ -39,14 +39,19 @@ fi
 
 for rid in "${RIDS[@]}"; do
   dest="$OUT/$rid"
+  version_args=()
+  if [ -n "${VERSION:-}" ]; then
+    version_args=(-p:Version="$VERSION")
+  fi
+
   echo "publishing UAFcoreApp for $rid -> $dest"
   dotnet publish "$ROOT/dotnet/src/UAFcore.App/UAFcore.App.csproj" \
-    -c Release -r "$rid" --self-contained -o "$dest"
+    -c Release -r "$rid" --self-contained -o "$dest" "${version_args[@]}"
 
   if [ "$EDITOR" = "1" ]; then
     echo "publishing UAFedit for $rid -> $dest/editor"
     dotnet publish "$ROOT/dotnet/src/UAFedit/UAFedit.csproj" \
-      -c Release -r "$rid" --self-contained -o "$dest/editor"
+      -c Release -r "$rid" --self-contained -o "$dest/editor" "${version_args[@]}"
   fi
 done
 

@@ -28,7 +28,8 @@ git push origin vX.Y.Z
 ```
 
 The `Release` workflow builds all four RIDs, writes and verifies `SHA256SUMS`, and attaches the
-artifacts and checksum file to the GitHub release.
+artifacts and checksum file to the GitHub release. The tag version is passed to `dotnet publish`
+as `-p:Version`, and `UAFcoreApp --version` prints the stamped assembly version.
 
 ## After the tag
 

@@ -10,9 +10,20 @@ CrashLog.Install(AppContext.BaseDirectory);
 // individually tested: LoadedDesign reads the design, Game holds the state and draws into a
 // managed Surface, and only this file knows SDL exists.
 
+string? version = typeof(UAFcore.Game).Assembly.GetName().Version?.ToString(3);
+version ??= "unknown";
+
+if (args.Contains("--version", StringComparer.Ordinal))
+{
+    Console.WriteLine(version);
+    return 0;
+}
+
 if (args.Length == 0)
 {
     Console.Error.WriteLine("usage: UAFcore <design-directory> [--dump <path>] [--steps <n>] [--benchmark]");
+    Console.Error.WriteLine();
+    Console.Error.WriteLine($"  Dungeon Craft {version}");
     Console.Error.WriteLine();
     Console.Error.WriteLine("  The directory containing Data/ and Resources/, e.g.");
     Console.Error.WriteLine("  reference/SomethingWild.dsn");
