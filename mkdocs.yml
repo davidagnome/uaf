@@ -24,4 +24,14 @@ nav:
   - Performance: PERFORMANCE.md
   - Screenshots: SCREENSHOTS.md
   - Contributing: CONTRIBUTING.md
+  - Divergences: DIVERGENCES.md
+  - Releasing: RELEASE.md
+  - Decisions:
+      - Index: adr/README.md
+      - Optional FFmpeg: adr/0001-ffmpeg-optional.md
+      - Workflow editor: adr/0002-workflow-editor.md
+      - Modern template: adr/0003-modern-template.md
+      - Bcd1 refused: adr/0004-bcd1-refused.md
+      - SDL3 binding: adr/0005-sdl3-ppy.md
+      - Software framebuffer: adr/0006-no-gpu-abstraction.md
   - Old plan redirect: PORTING-PLAN.md

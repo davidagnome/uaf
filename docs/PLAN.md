@@ -412,7 +412,7 @@ verify XMI variants first.
 | **RE-07** | ~~License notices/source offer (GPL v2, optional FFmpeg GPL v3)~~ — **done 2026-12-13**: `THIRD-PARTY-NOTICES.md` lists the runtime/UI/media/test dependencies, the GPL v2 source offer and the FFmpeg optional-assembly policy | — | — | — | — | `THIRD-PARTY-NOTICES.md` |
 | **RE-08** | ~~README, docs site, contributor guide~~ — **done 2026-12-13**: `docs/CONTRIBUTING.md` covers build/test/oracle, and `.github/workflows/pages.yml` builds the MkDocs site and deploys it to GitHub Pages from `master` (Pages must use the GitHub Actions source) | — | — | — | — | `docs/CONTRIBUTING.md`, `.github/workflows/pages.yml` |
 | **RE-09** | Beta program and feedback | Confirmed | P1 | ongoing | — | Designers test real modules; issues triaged |
-| **RE-10** | 1.0 release checklist | Confirmed | P0 | S | all | Checklist signed; no P0 open |
+| **RE-10** | 1.0 release checklist. **Started 2026-12-13:** `docs/RELEASE.md` records the pre-tag checks, tag command, post-release checks and unsigned-build caveat; sign-off remains | Partial | P0 | S | all | Checklist signed; no P0 open |
 
 ### 4.7 Quality and documentation (QA)
 
@@ -427,7 +427,7 @@ verify XMI variants first.
 | **QA-07** | Reconcile stale comments/docs/citations | Confirmed | P0 | S | QA-01 | No known-false “not ported” in touched code |
 | **QA-08** | Archive old plan; install this plan; update links | Confirmed | P0 | S | — | `docs/PLAN.md` live; old plan in `docs/archive/`; stub keeps links |
 | **QA-09** | Test matrix, flaky-test policy, coverage report | Partial | P1 | S | — | Tests grouped by layer; no flaky retries without issue |
-| **QA-10** | ADRs for major decisions | Confirmed | P0 | S | — | ADR index with 6 initial decisions |
+| **QA-10** | ~~ADRs for major decisions~~ — **done 2026-12-13**: `docs/adr/` has the six initial records and an index | — | — | — | — | `docs/adr/README.md` |
 
 ---
 

@@ -38,7 +38,9 @@ Self-contained packages for Windows, macOS and Linux are produced by `tools/publ
 * `docs` — [`PLAN.md`](docs/PLAN.md), [`status-matrix.md`](docs/status-matrix.md),
   [`PERFORMANCE.md`](docs/PERFORMANCE.md), [`SCREENSHOTS.md`](docs/SCREENSHOTS.md),
   [`SERIALIZATION.md`](docs/SERIALIZATION.md), [`MIGRATION.md`](docs/MIGRATION.md),
-  [`CONTRIBUTING.md`](docs/CONTRIBUTING.md) and the [`archive`](docs/archive/) of retired plans
+  [`CONTRIBUTING.md`](docs/CONTRIBUTING.md), [`DIVERGENCES.md`](docs/DIVERGENCES.md),
+  [`RELEASE.md`](docs/RELEASE.md), the [`ADRs`](docs/adr/README.md) and the
+  [`archive`](docs/archive/) of retired plans
 * [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) — bundled dependency licences and the GPL
   source offer
 * `WebGLBuild` — WebGL and the Unity game engine
