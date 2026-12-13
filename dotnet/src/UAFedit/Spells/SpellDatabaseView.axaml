@@ -97,8 +97,14 @@
 
           <Grid ColumnDefinitions="*,Auto">
             <TextBox Grid.Column="0" Text="{Binding Name}" FontSize="16" />
-            <Button Grid.Column="1" Margin="4,0,0,0" Content="Revert"
-                    IsEnabled="{Binding IsDirty}" Command="{Binding RevertCommand}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="4,0,0,0">
+              <Button Content="Undo" Command="{Binding UndoCommand}"
+                      IsEnabled="{Binding CanUndo}" />
+              <Button Content="Redo" Command="{Binding RedoCommand}"
+                      IsEnabled="{Binding CanRedo}" />
+              <Button Content="Revert" IsEnabled="{Binding IsDirty}"
+                      Command="{Binding RevertCommand}" />
+            </StackPanel>
           </Grid>
 
           <TextBlock Classes="section" Text="Casting" />

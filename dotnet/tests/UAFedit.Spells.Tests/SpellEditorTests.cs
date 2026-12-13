@@ -421,4 +421,65 @@ public class SpellEditorTests
         Assert.False(editor.Parameters[0].IsEditable);
         Assert.Contains("2d6+1", editor.Parameters[0].LegacyValue);
     }
+
+    [Fact]
+    public void A_scalar_edit_can_be_undone_and_redone()
+    {
+        var editor = new SpellEditorViewModel(Spell());
+        int was = editor.CastCost;
+
+        editor.CastCost = was + 3;
+        Assert.True(editor.CanUndo);
+
+        editor.UndoCommand.Execute(null);
+        Assert.Equal(was, editor.CastCost);
+        Assert.False(editor.IsDirty);
+        Assert.True(editor.CanRedo);
+
+        editor.RedoCommand.Execute(null);
+        Assert.Equal(was + 3, editor.CastCost);
+        Assert.True(editor.IsDirty);
+    }
+
+    [Fact]
+    public void A_parameter_edit_can_be_undone()
+    {
+        var editor = new SpellEditorViewModel(Spell());
+        string was = editor.Parameters[0].Text;
+
+        editor.Parameters[0].Text = "5";
+        Assert.True(editor.CanUndo);
+
+        editor.UndoCommand.Execute(null);
+        Assert.Equal(was, editor.Parameters[0].Text);
+    }
+
+    [Fact]
+    public void Reverting_clears_the_history()
+    {
+        var editor = new SpellEditorViewModel(Spell());
+        editor.Name = "Changed";
+        Assert.True(editor.CanUndo);
+
+        editor.RevertCommand.Execute(null);
+
+        Assert.Equal("Magic Missile", editor.Name);
+        Assert.False(editor.IsDirty);
+        Assert.False(editor.CanUndo);
+        Assert.False(editor.CanRedo);
+    }
+
+    [Fact]
+    public void Accepting_a_saved_spell_clears_the_history()
+    {
+        var editor = new SpellEditorViewModel(Spell());
+        editor.Name = "Changed";
+        Assert.True(editor.CanUndo);
+
+        editor.AcceptChanges();
+
+        Assert.False(editor.CanUndo);
+        Assert.False(editor.CanRedo);
+        Assert.False(editor.IsDirty);
+    }
 }

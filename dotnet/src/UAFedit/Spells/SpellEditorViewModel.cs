@@ -82,6 +82,12 @@ public sealed partial class SpellEditorViewModel : EditableViewModel
 
     private readonly SpellRecord original;
     private readonly SpellScriptViewModel[] scriptsBySlot;
+    private readonly Stack<SpellSnapshot> undo = [];
+    private readonly Stack<SpellSnapshot> redo = [];
+    private SpellSnapshot last;
+    private bool restoring = true;
+
+    private readonly record struct SpellSnapshot(SpellRecord Record, bool Dirty);
 
     public SpellEditorViewModel(SpellRecord spell)
         : this(spell, [])
@@ -187,6 +193,8 @@ public sealed partial class SpellEditorViewModel : EditableViewModel
         ApplyParameterLabels();
         Watch();
         ResetDirty();
+        last = new SpellSnapshot(ToRecord(), false);
+        restoring = false;
     }
 
     [ObservableProperty]
@@ -447,61 +455,166 @@ public sealed partial class SpellEditorViewModel : EditableViewModel
         EffectDuration = EffectDuration?.ToDice(),
     };
 
+    /// <summary>Whether there is an edit to undo.</summary>
+    public bool CanUndo => undo.Count > 0;
+
+    /// <summary>Whether there is an undone edit to redo.</summary>
+    public bool CanRedo => redo.Count > 0;
+
+    /// <summary>Reverts the last field change.</summary>
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    public void Undo()
+    {
+        if (undo.Count == 0)
+        {
+            return;
+        }
+
+        redo.Push(new SpellSnapshot(ToRecord(), IsDirty));
+        Restore(undo.Pop());
+        NotifyUndoState();
+    }
+
+    /// <summary>Re-applies the last undone field change.</summary>
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    public void Redo()
+    {
+        if (redo.Count == 0)
+        {
+            return;
+        }
+
+        undo.Push(new SpellSnapshot(ToRecord(), IsDirty));
+        Restore(redo.Pop());
+        NotifyUndoState();
+    }
+
+    /// <inheritdoc/>
+    public override void AcceptChanges()
+    {
+        base.AcceptChanges();
+        last = new SpellSnapshot(ToRecord(), false);
+        undo.Clear();
+        redo.Clear();
+        NotifyUndoState();
+    }
+
     /// <summary>Throws away every edit.</summary>
     [RelayCommand]
     public void Revert()
     {
-        Name = original.Name;
-        SchoolId = original.SchoolId;
-        CastMessage = original.CastMessage;
-        CastSound = original.CastSound;
-        Level = original.Level;
-        CastingTime = original.CastingTime;
-        CastingTimeType = original.CastingTimeType;
-        CastCost = original.CastCost;
-        CastPriority = original.CastPriority;
-        Targeting = original.Targeting;
-        SaveVersus = original.SaveVersus;
-        SaveResult = original.SaveResult;
-        DurationRate = original.DurationRate;
-        CanTargetFriend = original.CanTargetFriend != 0;
-        CanTargetEnemy = original.CanTargetEnemy != 0;
-        IsCumulative = original.IsCumulative != 0;
-        CanBeDispelled = original.CanBeDispelled != 0;
-        CanMemorize = original.CanMemorize != 0;
-        AllowScribe = original.AllowScribe != 0;
-        AutoScribe = original.AutoScribe != 0;
+        Load(original);
+        IsDirty = false;
+        last = new SpellSnapshot(original, false);
+        undo.Clear();
+        redo.Clear();
+        NotifyUndoState();
+    }
 
-        // Before Lingers, so its side effect on "in camp" cannot outlive the revert.
-        Lingers = original.Lingers != 0;
-        LingerOnceOnly = original.LingerOnceOnly != 0;
-        AllowedInCamp = (original.Restrictions & SpellChoices.RestrictionInCamp) != 0;
-        AllowedInCombat = (original.Restrictions & SpellChoices.RestrictionInCombat) != 0;
+    private void Restore(SpellSnapshot snapshot)
+    {
+        restoring = true;
+        Load(snapshot.Record);
+        restoring = false;
+        last = snapshot;
+        IsDirty = snapshot.Dirty;
+        NotifyUndoState();
+    }
+
+    private void Load(SpellRecord record)
+    {
+        Name = record.Name;
+        SchoolId = record.SchoolId;
+        CastMessage = record.CastMessage;
+        CastSound = record.CastSound;
+        Level = record.Level;
+        CastingTime = record.CastingTime;
+        CastingTimeType = record.CastingTimeType;
+        CastCost = record.CastCost;
+        CastPriority = record.CastPriority;
+        Targeting = record.Targeting;
+        SaveVersus = record.SaveVersus;
+        SaveResult = record.SaveResult;
+        DurationRate = record.DurationRate;
+        CanTargetFriend = record.CanTargetFriend != 0;
+        CanTargetEnemy = record.CanTargetEnemy != 0;
+        IsCumulative = record.IsCumulative != 0;
+        CanBeDispelled = record.CanBeDispelled != 0;
+        CanMemorize = record.CanMemorize != 0;
+        AllowScribe = record.AllowScribe != 0;
+        AutoScribe = record.AutoScribe != 0;
+
+        // Before Lingers, so its side effect on "in camp" cannot outlive the load.
+        Lingers = record.Lingers != 0;
+        LingerOnceOnly = record.LingerOnceOnly != 0;
+        AllowedInCamp = (record.Restrictions & SpellChoices.RestrictionInCamp) != 0;
+        AllowedInCombat = (record.Restrictions & SpellChoices.RestrictionInCombat) != 0;
 
         foreach (var choice in Baseclasses)
         {
-            choice.IsAllowed = original.AllowedBaseclasses.Contains(
+            choice.IsAllowed = record.AllowedBaseclasses.Contains(
                 choice.Name, StringComparer.Ordinal);
         }
 
         for (int i = 0; i < Sounds.Count; i++)
         {
-            Sounds[i].FileName = i < original.Sounds.Count ? original.Sounds[i] : string.Empty;
+            Sounds[i].FileName = i < record.Sounds.Count ? record.Sounds[i] : string.Empty;
         }
 
-        foreach (var dice in Parameters)
+        for (int i = 0; i < Parameters.Count && i < record.Parameters.Count; i++)
         {
-            dice.Revert();
+            Parameters[i].Text = record.Parameters[i].Text;
         }
 
-        EffectDuration?.Revert();
-
-        foreach (var script in Scripts)
+        if (EffectDuration is { } duration && record.EffectDuration is { } saved)
         {
-            script.Revert();
+            duration.Text = saved.Text;
         }
 
-        ResetDirty();
+        for (int i = 0; i < scriptsBySlot.Length && i < record.Scripts.Count; i++)
+        {
+            if (scriptsBySlot[i] is { } script)
+            {
+                script.Source = record.Scripts[i].Source;
+            }
+        }
+
+        ApplyParameterLabels();
+    }
+
+    private void CaptureUndo()
+    {
+        if (restoring)
+        {
+            return;
+        }
+
+        undo.Push(last);
+        redo.Clear();
+        last = new SpellSnapshot(ToRecord(), true);
+        NotifyUndoState();
+    }
+
+    private void NotifyUndoState()
+    {
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        ArgumentNullException.ThrowIfNull(e);
+
+        if (!restoring && e.PropertyName is not null
+            && e.PropertyName != nameof(IsDirty)
+            && IsEdit(e.PropertyName))
+        {
+            CaptureUndo();
+        }
     }
 
     /// <remarks>
@@ -512,7 +625,7 @@ public sealed partial class SpellEditorViewModel : EditableViewModel
         propertyName is not (nameof(SelectedScript) or nameof(TargetingLabel)
                              or nameof(SaveResultLabel) or nameof(IsSaveVersusUsed)
                              or nameof(IsLingerAvailable) or nameof(NonEmptyScripts)
-                             or nameof(BaseclassSummary));
+                             or nameof(BaseclassSummary) or nameof(CanUndo) or nameof(CanRedo));
 
     /// <summary>
     /// Puts a checkbox back into the record's int, keeping the stored value when it did not change.
@@ -620,6 +733,16 @@ public sealed partial class SpellEditorViewModel : EditableViewModel
         {
             OnPropertyChanged(nameof(NonEmptyScripts));
         }
+
+        // Capture on the child's data property, not on its IsDirty flag: the first edit raises
+        // both, and capturing on both would put the unchanged and changed states on the stack in
+        // that order, making one Undo press appear to do nothing.
+        if (e.PropertyName is nameof(SpellDiceViewModel.Text)
+                           or nameof(SpellScriptViewModel.Source)
+                           or nameof(SpellSoundViewModel.FileName))
+        {
+            CaptureUndo();
+        }
     }
 
     private void OnBaseclassChanged(object? sender, PropertyChangedEventArgs e)
@@ -628,6 +751,7 @@ public sealed partial class SpellEditorViewModel : EditableViewModel
         {
             IsDirty = true;
             OnPropertyChanged(nameof(BaseclassSummary));
+            CaptureUndo();
         }
     }
 }
