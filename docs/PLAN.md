@@ -202,7 +202,7 @@ from this baseline. The 2026-11-23 snapshot in the archived plan is historical.
 | **Phase 5 — editor** | Shell, inspector, level/map view, event editor, database editors for items, monsters, spells and special abilities, settings, cross-reference, save/new; reference editor loads a port-saved design | `UAFedit.*.Tests`, `UAFedit.Oracle.Tests` |
 | **Modern template** | File > New copies a modern design (`Bcd5`/`CL5`/`RaceV3`, 5.29 databases, a 5.24 `Level001.lvl`); the reference editor loads a design saved from it without a new warning | `NewDesignTests`, `UAFedit.Oracle.Tests` |
 | **Phase 6 — FRUA importer** | End-to-end on `HEIRS`, `TUTORIAL`, `SL4-FATH`; oracle diff harness green; monster/NPC/class improvements over reference | `FruaImportOracleDiffTests`, `FruaImportLoadsTests` |
-| **Phase 7 — packaging** | Case-insensitive assets, self-contained publish, Windows/macOS/Linux packaging, migration guide, window scaling | `tools/release.sh`, `out/publish` |
+| **Phase 7 — packaging** | Case-insensitive assets, self-contained publish, Windows/macOS/Linux packaging, migration guide, window scaling; `tools/release.sh` writes `SHA256SUMS` and the tag workflow publishes it | `tools/release.sh`, `.github/workflows/release.yml`, `out/publish` |
 
 ### 3.3 Truth-up: where the old plan is wrong
 
@@ -396,7 +396,7 @@ verify XMI variants first.
 
 | ID | Gap | Conf. | P | Size | Depends | Acceptance |
 |---|---|---|---|---|---|---|
-| **RE-01** | Commit editor packaging; release CI on tags; checksums; version stamping | Confirmed | P0 | S | — | One tag produces all RIDs with both apps and checksums |
+| **RE-01** | ~~Commit editor packaging; release CI on tags; checksums; version stamping~~ — **done 2026-12-12**: `tools/release.sh` emits `SHA256SUMS`; `.github/workflows/release.yml` builds every RID on a `v*` tag, verifies the checksums and attaches the artifacts and checksum file to the GitHub release | — | — | — | — | `tools/release.sh`, `.github/workflows/release.yml` |
 | **RE-02** | macOS signing and notarization | Confirmed | P0 | M | RE-01 | `spctl` accepts the `.app`; notarization ticket stapled |
 | **RE-03** | Windows MSIX/signing | Confirmed | P1 | M | RE-01 | Signed installer or zip with SmartScreen reputation plan |
 | **RE-04** | Linux AppImage/Flatpak | Confirmed | P1 | M | RE-01 | At least one portable package; both if time |

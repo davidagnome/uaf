@@ -153,5 +153,25 @@ else
   info "not notarizing (set NOTARIZE=1 with APPLE_ID / APPLE_APP_PASSWORD / APPLE_TEAM_ID)"
 fi
 
+info "writing checksums"
+(
+  cd "$OUT"
+  hash_file() {
+    if command -v sha256sum >/dev/null 2>&1; then
+      sha256sum "$1"
+    else
+      shasum -a 256 "$1"
+    fi
+  }
+
+  # The .app bundles are directories; the release artifacts are the files beside them. SHA256SUMS
+  # itself must not be hashed, and sorting keeps the file stable across runs.
+  find . -maxdepth 1 -type f ! -name 'SHA256SUMS' \
+    | sort \
+    | while IFS= read -r file; do
+        hash_file "$file"
+      done > SHA256SUMS
+)
+
 info "release complete"
 find "$OUT" -maxdepth 1 -type f -o -maxdepth 1 -type d | sort | sed "s#$OUT/##"
