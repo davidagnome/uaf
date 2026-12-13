@@ -174,6 +174,18 @@ public sealed partial class WallSlotViewModel : ObservableObject
 /// </remarks>
 public sealed partial class WallSlotsViewModel : ObservableObject
 {
+    /// <summary>
+    /// Raised when <see cref="SelectedIndex"/> or <see cref="Blockage"/> changes.
+    /// </summary>
+    /// <remarks>
+    /// The map's paint tools and this table are two views of the same two values
+    /// (<c>currWallSlot</c>/<c>currBlockage</c>). The panel listens rather than binding the two
+    /// controls directly, because the table can force the blockage back to
+    /// <see cref="BlockageType.Open"/> when slot 0 is selected — a rule that has to reach the
+    /// toolbar as well.
+    /// </remarks>
+    public event EventHandler? PaintStateChanged;
+
     /// <summary><c>MAX_WALLSETS</c> (<c>Externs.h:863</c>).</summary>
     public const int MaxSlots = 192;
 
@@ -315,7 +327,12 @@ public sealed partial class WallSlotsViewModel : ObservableObject
             visible = null;
             OnPropertyChanged(nameof(Visible));
         }
+
+        PaintStateChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    partial void OnBlockageChanged(BlockageType value) =>
+        PaintStateChanged?.Invoke(this, EventArgs.Empty);
 
     partial void OnShowUsedOnlyChanged(bool value) => visible = null;
 

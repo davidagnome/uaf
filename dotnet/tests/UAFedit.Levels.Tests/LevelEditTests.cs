@@ -96,6 +96,72 @@ public class LevelEditTests : IDisposable
     }
 
     [Fact]
+    public void The_wall_slot_table_drives_the_paint_tool_both_ways()
+    {
+        using var design = OpenTemplate();
+        var panel = Panel(design);
+
+        panel.SelectedCell = new MapPoint(1, 1);
+        panel.SelectedSide = Facing.East;
+
+        // Picking a slot in the Wall Slots tab is the reference's currWallSlot; it must reach
+        // the map toolbar, which is what actually paints.
+        panel.WallSlots!.SelectedIndex = 6;
+        panel.WallSlots.Blockage = BlockageType.Locked;
+        Assert.Equal(6, panel.SelectedWallIndex);
+        Assert.Equal(BlockageType.Locked, panel.SelectedBlockage);
+
+        panel.PaintWallCommand.Execute(null);
+        panel.PaintBlockageCommand.Execute(null);
+
+        int index = (1 * panel.Model!.Width) + 1;
+        Assert.Equal(6, panel.EditedLevel!.Cells[index].WallAt((int)Facing.East));
+        Assert.Equal(BlockageType.Locked,
+                     (BlockageType)panel.EditedLevel.Cells[index]
+                         .BlockageAt((int)Facing.East)!.Value);
+
+        // And the toolbar is still the same state: changing it updates the table.
+        panel.SelectedWallIndex = 9;
+        panel.SelectedBlockage = BlockageType.LockedKey2;
+        Assert.Equal(9, panel.WallSlots.SelectedIndex);
+        Assert.Equal(BlockageType.LockedKey2, panel.WallSlots.Blockage);
+    }
+
+    [Fact]
+    public void Selecting_slot_zero_forces_the_blockage_open_on_the_paint_tool()
+    {
+        using var design = OpenTemplate();
+        var panel = Panel(design);
+
+        panel.SelectedWallIndex = 4;
+        panel.SelectedBlockage = BlockageType.Locked;
+
+        panel.WallSlots!.SelectedIndex = 0;
+
+        Assert.Equal(0, panel.SelectedWallIndex);
+        Assert.Equal(BlockageType.Open, panel.SelectedBlockage);
+        Assert.Equal(BlockageType.Open, panel.WallSlots.Blockage);
+    }
+
+    [Fact]
+    public void A_door_slot_paints_a_wall_that_draws_a_door()
+    {
+        using var design = OpenTemplate();
+        var panel = Panel(design);
+
+        var door = Assert.Single(panel.WallSlots!.Slots.Where(s => s.HasDoor).Take(1));
+        panel.SelectedCell = new MapPoint(2, 1);
+        panel.SelectedSide = Facing.North;
+        panel.WallSlots.Selected = door;
+
+        panel.PaintWallCommand.Execute(null);
+
+        var cell = panel.Model!.At(2, 1);
+        Assert.Equal(door.Index, cell.Side(Facing.North).WallIndex);
+        Assert.True(cell.HasDoorGap(Facing.North, panel.Model.WallSets));
+    }
+
+    [Fact]
     public void Zone_and_backdrop_paints_update_the_cell_and_undo()
     {
         using var design = OpenTemplate();

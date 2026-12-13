@@ -73,7 +73,7 @@ public sealed partial class LevelPanelViewModel : ObservableObject
                 UseDoorAndOverlayIndex = HasGlobalFlag(design, "UseDoorAndOverlayIndex"),
             };
 
-            WallSlots = new WallSlotsViewModel(model!, Palette);
+            WallSlots = CreateWallSlots(model!);
             Zones = new ZonesViewModel(model!, Palette);
             StepEvents = new StepEventsViewModel(level.StepEvents, OnStepEventsChanged);
             originalLevel = level;
@@ -206,6 +206,49 @@ public sealed partial class LevelPanelViewModel : ObservableObject
     /// <summary>The backdrop slot the paint tool writes.</summary>
     [ObservableProperty]
     private int selectedBackground = 1;
+
+    /// <summary>Builds the wall-slot table with the current paint state.</summary>
+    private WallSlotsViewModel CreateWallSlots(LevelMapModel map)
+    {
+        var slots = new WallSlotsViewModel(map, Palette, SelectedWallIndex, SelectedBlockage);
+        slots.PaintStateChanged += OnWallSlotsPaintStateChanged;
+        return slots;
+    }
+
+    /// <summary>Mirrors the wall-slot table's selection into the map toolbar.</summary>
+    private void OnWallSlotsPaintStateChanged(object? sender, EventArgs e)
+    {
+        if (WallSlots is not { } slots)
+        {
+            return;
+        }
+
+        if (SelectedWallIndex != slots.SelectedIndex)
+        {
+            SelectedWallIndex = slots.SelectedIndex;
+        }
+
+        if (SelectedBlockage != slots.Blockage)
+        {
+            SelectedBlockage = slots.Blockage;
+        }
+    }
+
+    partial void OnSelectedWallIndexChanged(int value)
+    {
+        if (WallSlots is { } slots && slots.SelectedIndex != value)
+        {
+            slots.SelectedIndex = value;
+        }
+    }
+
+    partial void OnSelectedBlockageChanged(BlockageType value)
+    {
+        if (WallSlots is { } slots && slots.Blockage != value)
+        {
+            slots.Blockage = value;
+        }
+    }
 
     /// <summary>Whether the open level has edits that are not on disk.</summary>
     public bool IsDirty => currentLevel is not null && !ReferenceEquals(currentLevel, originalLevel);
@@ -341,7 +384,12 @@ public sealed partial class LevelPanelViewModel : ObservableObject
             UseDoorAndOverlayIndex = model?.UseDoorAndOverlayIndex ?? false,
         };
 
-        WallSlots = new WallSlotsViewModel(model!, Palette);
+        if (WallSlots is { } previous)
+        {
+            previous.PaintStateChanged -= OnWallSlotsPaintStateChanged;
+        }
+
+        WallSlots = CreateWallSlots(model!);
         Zones = new ZonesViewModel(model!, Palette);
         if (reloadStepEvents)
         {

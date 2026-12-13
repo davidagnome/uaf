@@ -165,7 +165,7 @@ project honest:
 | Port commits | 419 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean after the modern-template commit | `git status` |
 | C# source | ~114,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,698 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
+| Test suite | **5,701 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
 | CI | last known green at the 2026-11-23 baseline; the new commit has not been pushed | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish`; these predate the November fixes | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -192,7 +192,7 @@ from this baseline. The 2026-11-23 snapshot in the archived plan is historical.
 | **Performance baseline** | `UAFcoreApp --benchmark`; `SomethingWild` at 0.72 ms/frame, 6.3 KB/frame, 14.4 MB live on macOS arm64 | `docs/PERFORMANCE.md` |
 | **Screenshot review** | Player frames via `tools/dev-screenshots.py`; editor frame via the headless Skia test; `tools/compare-screenshots.py` for a port-vs-reference diff; captures land in gitignored `dev-screenshots/` | `docs/SCREENSHOTS.md` |
 | **Editor playtest** | File > Playtest launches the game on the open design, from a published executable or the development project | `GameLauncherTests` |
-| **Map editing, first slice** | Wall, blockage, zone, backdrop and step-event brushes/table with per-level undo/redo; edits survive switching levels, save and a fresh read | `LevelEditTests` |
+| **Map editing, first slice** | Wall, blockage, zone, backdrop and step-event brushes/table with per-level undo/redo; wall-slot selection and blockage are shared between the Wall Slots tab and the map toolbar, so a door-art slot can be painted; edits survive switching levels, save and a fresh read | `LevelEditTests` |
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **Camp QUIT** | Asks `QUIT THE GAME?`; YES stops the run, NO returns to camp | `EventCampTests` |
 | **Combat SPEED** | The 1–9 game-speed menu sets the automatic-fight delay; the setting does not end the turn | `CombatSessionTests`, `UAFcore.App` |
@@ -233,9 +233,10 @@ importer — is **done and oracle-backed**. What remains is mostly:
    options, turn undead, outdoor maps, video and a handful of script hooks.
 2. A **large editor gap**: the main panes work, but the 118 MFC dialogs have not been turned into
    workflows. Map editing has its first slice (walls, blockage, zones, backdrops and step events,
-   with per-level undo/redo); door/overlay selection through wall slots, level add/delete/reorder,
-   cell contents, the access overlay and a shared undo history are still open. The legacy fixture
-   still cannot be fully saved; File > New now starts from a modern template instead.
+   with per-level undo/redo); wall-slot selection now drives the paint tool, but overlay art is
+   still not previewed, and level add/delete/reorder, cell contents, the access overlay and a
+   shared undo history remain open. The legacy fixture still cannot be fully saved; File > New
+   now starts from a modern template instead.
 3. **Platform polish**: FFmpeg, XMI, high-DPI/input, signing/notarization, real-hardware QA.
 4. **Truth maintenance**: stale comments, corpus tests that silently skip in CI, and a plan that
    no longer reflects the code.
@@ -321,7 +322,7 @@ record-edit** tool; it is not yet a full authoring environment.
 | ID | Gap | Conf. | P | Size | Depends | Acceptance |
 |---|---|---|---|---|---|---|
 | **ED-01** | Dialog/workflow triage: 131 generated templates, 9 wired tabs, no agreed target UX | Confirmed | P0 | S | — | A committed matrix classifies every dialog as covered/merge/rebuild/retire |
-| **ED-02** | Map editing is read-only. **Started 2026-11-23:** wall, blockage, zone, backdrop and step-event editing with per-level undo/redo and save. Still open: door/overlay choices through wall sets, cell contents, level add/delete/reorder, access overlay | Partial | P0 | L | ED-01 | Paint walls/doors/overlays/backgrounds/blockage/zones/step events; add/delete/reorder levels; undo |
+| **ED-02** | Map editing is read-only. **Started 2026-11-23:** wall, blockage, zone, backdrop and step-event editing with per-level undo/redo and save. **2026-12-12:** wall-slot selection and blockage are shared with the map toolbar, so a slot's door art can be painted. Still open: overlay preview/selection, cell contents, level add/delete/reorder, access overlay | Partial | P0 | L | ED-01 | Paint walls/doors/overlays/backgrounds/blockage/zones/step events; add/delete/reorder levels; undo |
 | **ED-03** | Undo/redo, dirty tracking and crash recovery. **Started:** map edits have per-level undo/redo; the database panes and event editor do not yet share a command history | Partial | P0 | L | ED-02 | Every edit is undoable/redoable; a crash does not lose an unsaved design |
 | **ED-04** | Shared pickers: art, sound, item, monster, spell, NPC, key, ability | Confirmed | P0 | M/L | ED-01 | Every picker opens, filters, previews and returns a valid key |
 | **ED-05** | Event editor completeness for every event type a design can contain (42; `InnEvent`/`GPDLEvent` have no serialized shape), subdialogs, chains, triggers, global events, logic blocks | Partial | P0 | L | ED-04 | Every editable type can be created/edited; chain preview; validation |
@@ -533,7 +534,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,698 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,701 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |
