@@ -192,6 +192,7 @@ public sealed class EventRunner
             CampEvent camp => BeginCamp(camp, anchors),
             TrainingHallEvent hall => BeginTrainingHall(hall, anchors),
             TavernEvent tavern => BeginTownMenu(TavernMenu, tavern.Base.Text, anchors),
+            EncounterEvent encounter => BeginEncounter(encounter, anchors),
             ShopEvent shop => BeginShop(shop, anchors),
             VaultEvent vault => BeginTownMenu(VaultMenu, vault.Base.Text, anchors),
             TempleEvent temple => BeginTemple(temple, anchors),
@@ -1502,6 +1503,173 @@ public sealed class EventRunner
         }
 
         return ChooseTownItem(TempleMenu, temple.ForceExit);
+    }
+
+    // The encounter's option results (encounterButtonResultType, GameEvent.h:311).
+    private const int EncounterNoResult = 0;
+    private const int EncounterDecreaseRange = 1;
+    private const int EncounterCombatNoSurprise = 2;
+    private const int EncounterCombatSlowPartySurprised = 3;
+    private const int EncounterCombatSlowMonsterSurprised = 4;
+    private const int EncounterTalk = 5;
+    private const int EncounterEscapeIfFastPartyElseCombat = 6;
+    private const int EncounterChainToEvent = 7;
+
+    private int encounterDistance;
+
+    /// <summary>
+    /// <c>ENCOUNTER_DATA::OnInitialEvent</c> (<c>RunEvent.cpp:14753</c>) — monsters approach,
+    /// with a menu whose entries change as they close.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The distance is the event's own state.</b> <c>currDist</c> starts from the serialized
+    /// <c>distance</c> and decreases one step per <c>DecreaseRange</c>; options can be restricted
+    /// to close range or to distance. The sprite that shows the approach is not drawn here, but
+    /// the menu and the branch it produces are.
+    /// </para>
+    /// <para>
+    /// <b>A zero-range event still processes the chosen option first.</b> The reference compares
+    /// <c>prevDist</c>, so the <c>zeroRangeResult</c> only fires on the keypress <i>after</i> the
+    /// one that reduced the distance to zero. Reproducing that order matters for a design whose
+    /// close-range option chains.
+    /// </para>
+    /// </remarks>
+    private EventStep BeginEncounter(EncounterEvent encounter, MenuAnchors anchors)
+    {
+        encounterDistance = encounter.Distance switch
+        {
+            0 => 0,                              // UpClose
+            1 => 1,                              // Nearby
+            2 or 3 => 2,                         // FarAway, AutoFarAway
+            4 => 0,                              // AutoUpClose
+            5 => 1,                              // AutoNearby
+            _ => 0,
+        };
+
+        var entries = new (string Label, int Shortcut)[EncounterEventReader.MaxButtons];
+        int present = 0;
+        for (int i = 0; i < entries.Length; i++)
+        {
+            EncounterOption? option = i < encounter.Options.Count ? encounter.Options[i] : null;
+            string label = option?.Label ?? string.Empty;
+            entries[i] = (label.Length > 0 ? label : " ", 0);
+            if (label.Length > 0)
+            {
+                present++;
+            }
+        }
+
+        Menu.Reset();
+        SetupFixedMenu(anchors, null, MenuOrientation.Horizontal, entries);
+        RefreshEncounterMenu(encounter);
+        Menu.SetCurrentItem(0);                  // skips a disabled first entry
+        ShowText(encounter.Base.Text);
+
+        // "if (count == 0) ChainHappened();" -- an encounter with no labels never draws.
+        return present == 0 ? Complete(happened: true) : EventStep.Running;
+    }
+
+    /// <summary>Enables the encounter options this distance allows.</summary>
+    private void RefreshEncounterMenu(EncounterEvent encounter)
+    {
+        bool upClose = encounterDistance == 0;
+
+        for (int i = 0; i < encounter.Options.Count && i < EncounterEventReader.MaxButtons; i++)
+        {
+            EncounterOption option = encounter.Options[i];
+            bool shown = option.Present != 0 && option.Label.Length > 0;
+            bool allowed = upClose ? option.AllowedUpClose != 0 : option.OnlyUpClose == 0;
+            Menu.SetItemEnabled(i, shown && allowed);
+        }
+    }
+
+    /// <summary><c>ENCOUNTER_DATA::OnKeypress</c> (<c>RunEvent.cpp:14829</c>).</summary>
+    private EventStep ChooseEncounter(EncounterEvent encounter)
+    {
+        int index = Menu.ActiveItem;
+        if (index < 0 || index >= encounter.Options.Count)
+        {
+            return EventStep.Running;
+        }
+
+        EncounterOption option = encounter.Options[index];
+        if (option.Present == 0 || option.Label.Length == 0)
+        {
+            return EventStep.Running;
+        }
+
+        int previousDistance = encounterDistance;
+        EventStep result = EventStep.Running;
+
+        switch (option.OptionResult)
+        {
+            case EncounterNoResult:
+                break;
+
+            case EncounterDecreaseRange:
+                if (encounterDistance > 0)
+                {
+                    encounterDistance--;
+                    RefreshEncounterMenu(encounter);
+                }
+                break;
+
+            case EncounterCombatNoSurprise:
+            case EncounterCombatSlowPartySurprised:
+            case EncounterCombatSlowMonsterSurprised:
+                result = FinishEncounter(encounter.CombatChain);
+                break;
+
+            case EncounterTalk:
+                result = FinishEncounter(encounter.TalkChain);
+                break;
+
+            case EncounterEscapeIfFastPartyElseCombat:
+                result = FinishEncounter(
+                    (PartySpeed?.Invoke() ?? 0) >= encounter.MonsterSpeed
+                        ? encounter.EscapeChain
+                        : encounter.CombatChain);
+                break;
+
+            case EncounterChainToEvent:
+                result = FinishEncounter(option.Chain);
+                break;
+        }
+
+        if (result.Kind != EventStepKind.Running)
+        {
+            return result;
+        }
+
+        // The reference's prevDist check: only a distance that was already zero before this
+        // keypress applies the encounter's zero-range result.
+        return previousDistance == 0 ? ResolveEncounterZeroRange(encounter) : EventStep.Running;
+    }
+
+    /// <summary><c>zeroRangeResult</c>: what happens when the monsters reach the party.</summary>
+    private EventStep ResolveEncounterZeroRange(EncounterEvent encounter) =>
+        encounter.ZeroRangeResult switch
+        {
+            EncounterCombatNoSurprise or
+            EncounterCombatSlowPartySurprised or
+            EncounterCombatSlowMonsterSurprised =>
+                FinishEncounter(encounter.CombatChain),
+            EncounterTalk => FinishEncounter(encounter.TalkChain),
+            EncounterEscapeIfFastPartyElseCombat => FinishEncounter(
+                (PartySpeed?.Invoke() ?? 0) > encounter.MonsterSpeed
+                    ? encounter.EscapeChain
+                    : encounter.CombatChain),
+            _ => Complete(happened: true),       // NoResult, DecreaseRange, ChainToEvent
+        };
+
+    /// <summary>Ends the encounter at <paramref name="chain"/>, or with nothing.</summary>
+    private EventStep FinishEncounter(uint chain)
+    {
+        Current = null;
+        return chain > 0 && IsValidEvent?.Invoke(chain) != false
+            ? EventStep.To(chain)
+            : EventStep.Finished;
     }
 
     /// <summary><c>TAVERN::OnKeypress</c> (<c>RunEvent.cpp:9755</c>).</summary>
@@ -3590,6 +3758,15 @@ public sealed class EventRunner
 
     /// <summary>How many characters the party has; set by the host.</summary>
     public Func<int>? PartySize { get; set; }
+
+    /// <summary>
+    /// The party's speed, 0–8; set by the host.
+    /// </summary>
+    /// <remarks>
+    /// Only an encounter's escape/combat branch consults it. <c>PARTY::getPartySpeed</c> is the
+    /// live value the SPEED menu changes, not a constant.
+    /// </remarks>
+    public Func<int>? PartySpeed { get; set; }
 
     /// <summary>
     /// <c>ALTER_GAME_MENU_DATA</c> (<c>RunEvent.cpp:22407</c>) — nine entries over one character.
@@ -5772,6 +5949,7 @@ public sealed class EventRunner
             SmallTownEvent town => ChooseSmallTown(town),
             CampEvent camp => ChooseCamp(camp),
             TrainingHallEvent hall => ChooseTrainingHall(hall),
+            EncounterEvent encounter => ChooseEncounter(encounter),
             TavernEvent tavern => ChooseTavern(tavern),
             ShopEvent shop => ChooseShop(shop),
             VaultEvent vault => ChooseTownItem(VaultMenu, vault.ForceBackup),

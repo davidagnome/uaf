@@ -212,6 +212,7 @@ public sealed class Game
         Runner.ExpandText = ExpandText;
         Runner.PartyJournal = () => Party.Journal;
         Runner.PartySize = () => Party.Count;
+        Runner.PartySpeed = () => Party.Speed;
         Runner.AdvanceClock = minutes => Minutes += minutes;
         Runner.ZoneHere = ZoneHere;
         Runner.InCombat = () => Combat is not null;

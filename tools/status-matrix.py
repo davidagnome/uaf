@@ -25,7 +25,7 @@ TESTS = ROOT / "dotnet" / "tests"
 
 # Event types the runner presents as inert, and the two with no serialized shape. Kept here so
 # the generated table names them; the tests in EventTypeCoverageTests are the authority.
-INERT = {"EncounterEvent", "TavernTales", "PlayMovieEvent"}
+INERT = {"TavernTales", "PlayMovieEvent"}
 UNREADABLE = {"InnEvent", "GPDLEvent"}
 
 # GPDL sub-opcodes that are callable but intentionally blocked. The rest of the unimplemented
