@@ -29,7 +29,8 @@ public enum TrainingRefusal
 /// is a rule nobody checks.
 /// </remarks>
 public sealed record TrainingRules(Func<string, BaseclassRecord?> Baseclass,
-                                   Func<BaseclassRecord, int> LevelCap);
+                                   Func<BaseclassRecord, int> LevelCap,
+                                   Func<string, ClassRecord?>? Class = null);
 
 /// <summary>One baseclass that gained a level, and where it landed.</summary>
 public sealed record LevelGain(string BaseclassId, int FromLevel, int ToLevel, int HitPoints);
@@ -225,7 +226,9 @@ public static class Training
 
             progress.CurrentLevel = to;
 
-            int hitPoints = HitPointsFor(baseclass, from, to, roll);
+            int hitPoints = HitPointsFor(baseclass, from, to, roll,
+                                         rules.Class?.Invoke(who.ClassId),
+                                         who.Abilities.Constitution, progress.BaseclassId);
             who.MaxHitPoints += hitPoints;
 
             gains.Add(new LevelGain(progress.BaseclassId, from, to, hitPoints));
@@ -249,15 +252,15 @@ public static class Training
     /// which matters because the table need not be uniform.
     /// </para>
     /// <para>
-    /// <b>Not ported: the constitution bonus.</b> <c>DetermineHitDiceBonus</c> reads the class
-    /// record's <c>HIT_DICE_LEVEL_BONUS</c> table, indexes it by the named ability's adjusted
-    /// score, and adds that to every roll. The table is read, the adjusted ability scores are not
-    /// yet — so this rolls the dice and adds the table's own constant, and a high-constitution
-    /// fighter is currently short by the bonus.
+    /// <b>The constitution bonus is the class table's, indexed by the raw constitution.</b> The
+    /// reference uses <c>GetAdjCon</c>; spell effects on the score are not applied here yet, so a
+    /// magically constitution-boosted character is short by the difference. The table itself is
+    /// resolved through <see cref="HitDiceBonus"/>.
     /// </para>
     /// </remarks>
     public static int HitPointsFor(BaseclassRecord baseclass, int fromLevel, int toLevel,
-                                   Func<int, int, int> roll)
+                                   Func<int, int, int> roll, ClassRecord? classRecord = null,
+                                   int constitution = 0, string baseclassId = "")
     {
         ArgumentNullException.ThrowIfNull(baseclass);
         ArgumentNullException.ThrowIfNull(roll);
@@ -272,6 +275,10 @@ public static class Training
             }
 
             total += roll(dice.Nbr, dice.Sides) + dice.Bonus;
+            if (classRecord is not null && baseclassId.Length > 0)
+            {
+                total += HitDiceBonus.Of(classRecord, baseclassId, constitution);
+            }
         }
         return total;
     }

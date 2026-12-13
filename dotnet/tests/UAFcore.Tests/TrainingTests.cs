@@ -253,4 +253,24 @@ public class TrainingTests
 
         Assert.Equal(0, Training.HitPointsFor(empty, 1, 2, Max));
     }
+
+    private static ClassRecord ClassWithConstitutionBonus(int bonus)
+    {
+        var values = new byte[BaseclassRecordReader.HighestCharacterPrime];
+        values[16 - 1] = (byte)bonus;
+        var dice = new DicePlus("", "", "", 0, 0, 0, 0, 0, 0, []);
+
+        return new ClassRecord("ClassV1", 0, "fighter", ["fighter"], new SpecabBlock([], [], []),
+                               [new HitDiceLevelBonus("fighter", "Constitution", values)],
+                               dice, new ItemList([], ReadyItems.Empty), "fighter");
+    }
+
+    [Fact]
+    public void Training_adds_the_constitution_bonus_per_level()
+    {
+        var classRecord = ClassWithConstitutionBonus(2);
+
+        Assert.Equal(11, Training.HitPointsFor(Known["fighter"], 1, 2, Max, classRecord,
+                                                constitution: 16, baseclassId: "fighter"));
+    }
 }

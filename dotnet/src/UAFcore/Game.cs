@@ -576,7 +576,8 @@ public sealed class Game
         // recomputed on every pass because TAB can change who is standing at the counter.
         TrainingRules RulesFor(Character who) =>
             new(id => design.Baseclasses?.GetValueOrDefault(id),
-                baseclass => design.LevelCap(who, baseclass));
+                baseclass => design.LevelCap(who, baseclass),
+                id => design.Classes?.GetValueOrDefault(id));
 
         Runner.CanTrainHere = hall =>
             Party.Active is { } who && Training.CanTrain(hall, who, RulesFor(who));
