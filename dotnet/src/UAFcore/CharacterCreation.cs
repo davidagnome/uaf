@@ -300,7 +300,8 @@ public static class CreationChoices
         string? raceId,
         IReadOnlyDictionary<string, ClassRecord>? classes,
         IReadOnlyDictionary<string, RaceRecord>? races,
-        IReadOnlyDictionary<string, BaseclassRecord>? baseclasses)
+        IReadOnlyDictionary<string, BaseclassRecord>? baseclasses,
+        Func<ClassRecord, bool>? isAllowed = null)
     {
         if (classes is null || raceId is null)
         {
@@ -315,7 +316,8 @@ public static class CreationChoices
 
         foreach (var (id, record) in classes.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase))
         {
-            if (IsRaceAllowed(record, raceId, allowed, baseclasses))
+            if (IsRaceAllowed(record, raceId, allowed, baseclasses)
+                && (isAllowed is null || isAllowed(record)))
             {
                 offered.Add(new CreationChoice(id, record.Name));
             }

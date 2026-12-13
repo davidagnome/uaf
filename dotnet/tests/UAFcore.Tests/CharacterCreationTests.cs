@@ -223,4 +223,16 @@ public class CharacterCreationTests
 
         Assert.Equal(["Dwarf", "Human"], CreationChoices.Races(races).Select(r => r.Id));
     }
+
+    [Fact]
+    public void The_class_hook_can_remove_a_class()
+    {
+        var offered = CreationChoices.ClassesFor(
+            "Human", Classes,
+            new Dictionary<string, RaceRecord> { ["Human"] = Race("Human") },
+            Baseclasses,
+            record => record.Name != "Mage");
+
+        Assert.Equal(["Fighter", "Fighter/Mage"], offered.Select(c => c.Name).Order());
+    }
 }

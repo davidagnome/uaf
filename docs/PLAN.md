@@ -165,7 +165,7 @@ project honest:
 | Port commits | 451 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean after the modern-template commit | `git status` |
 | C# source | ~114,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,743 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
+| Test suite | **5,744 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
 | CI | last known green at the 2026-11-23 baseline; the new commit has not been pushed | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish`; these predate the November fixes | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -197,6 +197,7 @@ from this baseline. The 2026-11-23 snapshot in the archived plan is historical.
 | **Text tokens** | `^D`/`^H`/`^M`, party slots `^1`–`^12`, bare `^`, and global-ASL `^a`–`^z` expand in displayed event text and journal entries; the `^10`–`^12` and `^9`/`^13` edge cases follow the reference's live branch | `TextTokensTests`, `EventTextTests` |
 | **Encounter event** | Menu of five options, `allowedUpClose`/`onlyUpClose` filtering, `DecreaseRange`, zero-range result, and combat/talk/escape chains; the approach sprite is not drawn yet | `EventEncounterTests` |
 | **Tavern tales and services** | `TAVERN_TALES` collectors feed the tavern; FIGHT/DRINK/LISTEN/EXIT work, drinks accumulate trigger points and chain, and tales are told in order or at random with the once-only rule | `EventTavernTests` |
+| **Class creation hook** | `IS_BASECLASS_ALLOWED` runs per baseclass with race and gender; an `N` answer removes the class from creation | `CharacterCreationTests` |
 | **Spell caster level** | A spell's `SpellCasterLevel` ability overrides the caster level for a non-combat cast; no/non-numeric answer keeps the caster's own level | `SpellCasterLevelTests` |
 | **Constitution hit points** | A new character receives the class table's constitution bonus per baseclass, clamped to the 25-entry index | `HitDiceBonusTests` |
 | **Movie events** | `PlayMovieEvent` passes the filename and mode to a synchronous host hook and chains; no host means skip, which is the no-FFmpeg path | `EventMovieTests` |
@@ -308,7 +309,7 @@ should not invent a byte-level conversion for it; instead:
 | **PL-19** | `CompileScript` embedded blob and `BINOP_FETCHTEXT` | Confirmed | P2 | M | — | A design using embedded scripts runs; test |
 | **PL-20** | Aura sprite (`AddSprite`/`RemoveSprite`) not drawn | Confirmed | P2 | S | — | Aura overlays render; visual |
 | **PL-21** | NPC removal side effects (`DCNPC_*.chr`, morale restore) | Confirmed | P2 | S | — | Party removal writes/keeps the character as reference does |
-| **PL-22** | Small rule/hook completions: `WhoPays` encumbrance, inventory class check/ready hooks, training thief/spell recalcs, `CertainProbability`, current-event picture, `LogicBlock.ProcessLBInput`. **Done 2026-12-13:** rolled-character constitution via `HIT_DICE_LEVEL_BONUS`, and `SPELL_CASTER_LEVEL` for non-combat casts | Partial | P2 | M | — | Grouped test; each names its reference line |
+| **PL-22** | Small rule/hook completions: `WhoPays` encumbrance, inventory class check/ready hooks, training thief/spell recalcs, `CertainProbability`, current-event picture, `LogicBlock.ProcessLBInput`. **Done 2026-12-13:** rolled-character constitution via `HIT_DICE_LEVEL_BONUS`, `SPELL_CASTER_LEVEL` for non-combat casts, and the character-creation `IS_BASECLASS_ALLOWED` veto | Partial | P2 | M | — | Grouped test; each names its reference line |
 | **PL-23** | Save/load full-state audit; combat state if the reference supports it. **Done so far:** floor contents, staged combat treasure, character spell effects, party speed | Verify | P0 | M | — | Fixpoint save/load for every corpus design; no lost field |
 | **PL-24** | Performance: 60 fps target at 4K scaling and low memory. **Baseline measured 2026-11-23** (`docs/PERFORMANCE.md`); CI regression gate and 4K presentation measurement remain | Verify | P0 | M | — | Benchmark suite; frame budget documented; no regression gate |
 | **PL-26** | Inventory polish: gray the command entries for the selected row (`ITEMS_MENU_DATA::OnUpdateUI`), the money-drop quantity prompt, and the character `IDENTIFY` script hook | Confirmed | P2 | S | — | A worn item grays DROP, a spent wand grays USE, money opens the quantity prompt, `IDENTIFY` scripts run |
@@ -541,7 +542,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,743 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,744 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |

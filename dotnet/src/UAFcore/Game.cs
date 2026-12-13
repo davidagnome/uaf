@@ -203,8 +203,9 @@ public sealed class Game
         {
             CreationStep.Race => CreationChoices.Races(design.Races),
             CreationStep.Gender => CreationChoices.Genders,
-            CreationStep.Class => CreationChoices.ClassesFor(making.RaceId, design.Classes,
-                                                             design.Races, design.Baseclasses),
+            CreationStep.Class => CreationChoices.ClassesFor(
+                making.RaceId, design.Classes, design.Races, design.Baseclasses,
+                record => ClassAllowedByScript(record, making.RaceId, making.Gender)),
             CreationStep.Alignment => CreationChoices.Alignments,
             _ => [],
         };
@@ -825,6 +826,46 @@ public sealed class Game
     /// on a <c>CString</c>, whose buffer is never null, so that branch is dead; see
     /// <see cref="SpellPermissions.CanCast"/>. The combatant's is a fight's business.
     /// </remarks>
+    /// <summary>
+    /// The design's <c>IS_BASECLASS_ALLOWED</c> hook over a class's baseclasses
+    /// (<c>class.cpp:8785</c>).
+    /// </summary>
+    /// <remarks>
+    /// The hook runs once per baseclass with the race and gender in slots 6 and 5. An answer
+    /// beginning with <c>N</c> removes the class; an empty answer is no opinion, so a design
+    /// with no script behaves exactly as before.
+    /// </remarks>
+    private bool ClassAllowedByScript(ClassRecord classRecord, string? raceId, Gender gender)
+    {
+        if (raceId is null || design.Baseclasses is null)
+        {
+            return true;
+        }
+
+        foreach (string id in classRecord.Baseclasses)
+        {
+            if (!design.Baseclasses.TryGetValue(id, out var baseclass))
+            {
+                continue;
+            }
+
+            ScriptHost.SetHookParam(5, gender == Gender.Male ? "M" : "F");
+            ScriptHost.SetHookParam(6, raceId);
+
+            using var frame = ScriptHost.Context.Push();
+            ScriptHost.Context.Set(GpdlContext.Class, classRecord.Name);
+
+            string answer = SpecabScripts.Run(baseclass.SpecialAbilities, "IsBaseclassAllowed",
+                                              Scripts, ScriptHost, ScriptCallbacks.RunAll);
+            if (answer.Length > 0 && answer[0] == 'N')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private bool DeniedByScript(Character who)
     {
         ScriptHost.SetHookParam(GpdlHookParameters.ResultSlot, string.Empty);
