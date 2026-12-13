@@ -25,7 +25,7 @@ TESTS = ROOT / "dotnet" / "tests"
 
 # Event types the runner presents as inert, and the two with no serialized shape. Kept here so
 # the generated table names them; the tests in EventTypeCoverageTests are the authority.
-INERT = {"PlayMovieEvent"}
+INERT: set[str] = set()
 UNREADABLE = {"InnEvent", "GPDLEvent"}
 
 # GPDL sub-opcodes that are callable but intentionally blocked. The rest of the unimplemented
@@ -161,9 +161,11 @@ def render() -> str:
             execute = "yes"
         lines.append(f"| `{name}` | {read_ok} | {write_ok} | {execute} |")
     lines.append("")
+    inert_text = (f"Inert: {', '.join(sorted(INERT))}. "
+                  if INERT else "No inert event types. ")
     lines.append(f"**{len(types)} design event types.** "
                  f"{len(writers)} write, {len(types) - len(UNREADABLE)} read. "
-                 f"Inert: {', '.join(sorted(INERT))}. "
+                 f"{inert_text}"
                  f"No serialized shape: {', '.join(sorted(UNREADABLE))}.")
     lines.append("")
     lines.append("## GPDL")

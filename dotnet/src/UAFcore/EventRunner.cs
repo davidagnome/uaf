@@ -194,6 +194,7 @@ public sealed class EventRunner
             TavernEvent tavern => BeginTavern(tavern, anchors),
             TavernTalesEvent tales => BeginTavernTales(tales),
             EncounterEvent encounter => BeginEncounter(encounter, anchors),
+            PlayMovieEvent movie => BeginMovie(movie),
             ShopEvent shop => BeginShop(shop, anchors),
             VaultEvent vault => BeginTownMenu(VaultMenu, vault.Base.Text, anchors),
             TempleEvent temple => BeginTemple(temple, anchors),
@@ -1521,6 +1522,25 @@ public sealed class EventRunner
         }
 
         return ChooseTownItem(TempleMenu, temple.ForceExit);
+    }
+
+    /// <summary>
+    /// <c>PLAY_MOVIE_DATA::OnInitialEvent</c> (<c>RunEvent.cpp:27341</c>) — hand the movie to the
+    /// host, or skip it.
+    /// </summary>
+    /// <remarks>
+    /// <b>A movie that will not play is not an error.</b> The reference chains when
+    /// <c>GraphicsMgr.PlayMovie</c> returns false, which is what a build without FFmpeg does. The
+    /// host hook is synchronous, so returning means playback is over or was skipped.
+    /// </remarks>
+    private EventStep BeginMovie(PlayMovieEvent movie)
+    {
+        if (!string.IsNullOrWhiteSpace(movie.FileName) && PlayMovie is { } play)
+        {
+            play(movie.FileName, movie.Mode);
+        }
+
+        return Complete(happened: true);
     }
 
     // The encounter's option results (encounterButtonResultType, GameEvent.h:311).
@@ -5085,6 +5105,17 @@ public sealed class EventRunner
     /// old behaviour for a host that has not wired the party yet.
     /// </remarks>
     public Func<string, string>? ExpandText { get; set; }
+
+    /// <summary>
+    /// Plays a movie named by a <c>PLAY_MOVIE_DATA</c>; set by the host.
+    /// </summary>
+    /// <remarks>
+    /// <b>Synchronous by contract.</b> The host owns the window, the clock and the optional video
+    /// decoder; returning means the movie has finished or that this build cannot play it. Null
+    /// means no movie support at all, and the event chains immediately — the same skip the
+    /// reference takes when <c>GraphicsMgr.PlayMovie</c> returns false.
+    /// </remarks>
+    public Action<string, int>? PlayMovie { get; set; }
 
     /// <summary>
     /// Puts a yes/no question over the party menu (<c>ASK_YES_NO_MENU_DATA</c>).

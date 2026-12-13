@@ -63,6 +63,9 @@ public class EventRunnerTests
     private static readonly PicRecord NoPic =
         new(0, string.Empty, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
+    /// <summary>A type the runner's dispatch has no arm for.</summary>
+    private sealed record UnknownEvent(GameEventBase Base) : IGameEvent;
+
     // ---- chaining ----------------------------------------------------------------------------
 
     [Fact]
@@ -323,17 +326,16 @@ public class EventRunnerTests
     }
 
     [Fact]
-    public void An_event_this_port_does_not_run_is_named_rather_than_silently_skipped()
+    public void An_event_with_no_dispatch_arm_is_named_rather_than_silently_skipped()
     {
-        // PlayMovie, which is blocked on the FFmpeg adapter rather than merely unported -- this
-        // test has now had to move twice as Camp and then Vault started running, so it wants a
-        // type that is waiting on a whole subsystem.
+        // Every design event type now has an executor; this uses a placeholder type so the
+        // fallback remains covered for any future one that does not.
         var runner = new EventRunner();
-        var step = Begin(runner, new PlayMovieEvent(Base(EventType.PlayMovieEvent), "", 0));
+        var step = Begin(runner, new UnknownEvent(Base(EventType.NoEvent)));
 
         Assert.Equal(EventStepKind.Running, step.Kind);
         Assert.NotNull(runner.Unimplemented);
-        Assert.Contains("PlayMovie", runner.Unimplemented, StringComparison.Ordinal);
+        Assert.Contains("NoEvent", runner.Unimplemented, StringComparison.Ordinal);
     }
 
     // ---- treasure ------------------------------------------------------------------------------
