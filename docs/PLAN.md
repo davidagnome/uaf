@@ -415,7 +415,7 @@ verify XMI variants first.
 | **QA-01** | Generated status matrix from code/tests (files, events, GPDL, dialogs, media) | Confirmed | P0 | S | — | `dotnet run` emits a matrix; plan/README link it |
 | **QA-02** | Reference visual oracle from a Windows C++ build/CrossOver | Confirmed | P0 | M | — | Reference frames stored for player and editor scenes |
 | **QA-03** | Golden frames/screenshots for player and editor. **Player and editor capture harnesses exist** (`tools/dev-screenshots.py`, headless Skia test) and `tools/compare-screenshots.py` compares a port frame to a reference frame; reference captures and the CI gate remain | Partial | P0 | M | QA-02 | Frame hashes + visual review; regressions fail |
-| **QA-04** | Corpus fixtures in CI (pinned/cached); no silent skips | Confirmed | P0 | S/M | — | CI fails or warns loudly if corpus absent; critical tests ran |
+| **QA-04** | **Started 2026-12-12:** `tools/corpus-report.py` reports every expected design in the job summary, warns when one is absent, and `workflow_dispatch` can require the corpus. **Still open:** a pinned/cached bundle so the required mode can run on hosted runners | Partial | P0 | S/M | — | CI fails or warns loudly if corpus absent; critical tests ran |
 | **QA-05** | Property/fuzz tests for archive/writers/events | Partial | P1 | M | — | Random structures round-trip; malformed input fails cleanly |
 | **QA-06** | Performance benchmarks and regression gate | Confirmed | P0 | S/M | — | CI records frame time; budget enforced |
 | **QA-07** | Reconcile stale comments/docs/citations | Confirmed | P0 | S | QA-01 | No known-false “not ported” in touched code |

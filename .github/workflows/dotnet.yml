@@ -18,9 +18,15 @@ on:
       - 'src/GPDL/**'
       - 'src/Shared/GPDLOpCodes.h'
       - 'src/Shared/GPDLcomp.cpp'
+      - 'tools/corpus-report.py'
       - '.github/workflows/dotnet.yml'
   pull_request:
   workflow_dispatch:
+    inputs:
+      require_corpus:
+        description: Fail this run when any reference corpus item is absent
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -62,6 +68,19 @@ jobs:
             ls -la reference/dc-default/data-files/items.dat
           else
             echo "::warning::could not fetch the tier-3 fixture; LZW tests will not run this job"
+          fi
+
+      # Most corpus tests return early when reference/ is absent, which is indistinguishable from
+      # a passing test in the summary. Put the coverage in the job summary, and let a manual run
+      # require it instead of quietly proving less.
+      - name: Report corpus coverage
+        shell: bash
+        env:
+          REQUIRE_CORPUS: ${{ github.event.inputs.require_corpus || 'false' }}
+        run: |
+          python3 tools/corpus-report.py | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$REQUIRE_CORPUS" = "true" ]; then
+            python3 tools/corpus-report.py --require
           fi
 
       - name: Restore
