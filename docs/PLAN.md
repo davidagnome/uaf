@@ -165,7 +165,7 @@ project honest:
 | Port commits | 461 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean after the modern-template commit | `git status` |
 | C# source | ~114,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,751 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
+| Test suite | **5,754 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
 | CI | last known green at the 2026-11-23 baseline; the new commit has not been pushed | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish`; these predate the November fixes | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -197,7 +197,7 @@ from this baseline. The 2026-11-23 snapshot in the archived plan is historical.
 | **Text tokens** | `^D`/`^H`/`^M`, party slots `^1`–`^12`, bare `^`, and global-ASL `^a`–`^z` expand in displayed event text and journal entries; the `^10`–`^12` and `^9`/`^13` edge cases follow the reference's live branch | `TextTokensTests`, `EventTextTests` |
 | **Encounter event** | Menu of five options, `allowedUpClose`/`onlyUpClose` filtering, `DecreaseRange`, zero-range result, and combat/talk/escape chains; the approach sprite is not drawn yet | `EventEncounterTests` |
 | **Tavern tales and services** | `TAVERN_TALES` collectors feed the tavern; FIGHT/DRINK/LISTEN/EXIT work, drinks accumulate trigger points and chain, and tales are told in order or at random with the once-only rule | `EventTavernTests` |
-| **Window shortcuts** | F11 or Alt+Enter toggles fullscreen before the game consumes the key | `WindowInputTests` |
+| **Window state** | F11/Alt+Enter toggles fullscreen; size, position and fullscreen mode persist in the user application-data folder and restore on launch | `WindowInputTests`, `WindowStateTests`, `SdlHeadlessTests` |
 | **Class creation hook** | `IS_BASECLASS_ALLOWED` runs per baseclass with race and gender; an `N` answer removes the class from creation | `CharacterCreationTests` |
 | **Spell caster level** | A spell's `SpellCasterLevel` ability overrides the caster level for a non-combat cast; no/non-numeric answer keeps the caster's own level | `SpellCasterLevelTests` |
 | **Constitution hit points** | A new character and training levels receive the class table's constitution bonus per baseclass, clamped to the 25-entry index | `HitDiceBonusTests`, `TrainingTests` |
@@ -375,7 +375,7 @@ ED-01 is the decision that prevents months of accidental dialog cloning.
 | **MD-01** | FFmpeg decoder assembly (optional, packaged, licensed) | Confirmed | P1 | M | — | `.avi` movies decode; no-FFmpeg build degrades to a skipped cutscene |
 | **MD-02** | XMI→MIDI conversion for FRUA; sound/music import | Confirmed | P1 | M | — | FRUA `.XMI` plays via MeltySynth; import test |
 | **MD-03** | PSD decoder | Confirmed | P2 | S | — | Only if a design needs it; document otherwise |
-| **MD-04** | High-DPI/retina, fullscreen, vsync, window persistence. **Fullscreen done 2026-12-13:** F11 and Alt+Enter toggle the SDL presentation; the state is not yet persisted and vsync/DPI QA remain | Partial | P1 | M | — | 100%/200% screenshots on 3 OS; frame pacing |
+| **MD-04** | High-DPI/retina, fullscreen, vsync, window persistence. **Fullscreen and window persistence done 2026-12-13:** F11/Alt+Enter toggle presentation, and size/position/fullscreen are saved per user and restored on launch. **Still open:** vsync, high-DPI/retina screenshots and frame pacing | Partial | P1 | M | — | 100%/200% screenshots on 3 OS; frame pacing |
 | **MD-05** | Gamepad/touch input and key remapping | Confirmed | P1 | M | — | Controller and touch drive the game; bindings persist |
 | **MD-06** | Audio polish: soundfont discovery, missing files, volumes, queues | Partial | P1 | S | — | No crash on missing sound; volume/pause correct |
 | **MD-07** | Performance benchmarks and budgets | Confirmed | P0 | M | — | CI benchmark; 60 fps at target; memory budget |
@@ -543,7 +543,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,751 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,754 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |

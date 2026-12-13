@@ -85,6 +85,18 @@ public class SdlHeadlessTests(SdlFixture fixture)
     }
 
     [Fact]
+    public void TheWindowCanBeResizedAndMoved()
+    {
+        using var presenter = new SdlPresenter(64, 64);
+
+        Assert.True(presenter.SetWindowSize(320, 200));
+        Assert.Equal((320, 200), presenter.WindowSize);
+
+        Assert.True(presenter.SetWindowPosition(10, 20));
+        Assert.Equal((10, 20), presenter.WindowPosition);
+    }
+
+    [Fact]
     public void PresentingAMismatchedSurfaceIsRejected()
     {
         using var presenter = new SdlPresenter(64, 64);

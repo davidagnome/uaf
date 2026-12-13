@@ -126,6 +126,35 @@ public sealed unsafe class SdlPresenter : IPresenter
     /// <summary>Switches between fullscreen and windowed — <c>Graphics::InitGraphicsFullScreen</c>.</summary>
     public bool SetFullscreen(bool fullscreen) => SDL_SetWindowFullscreen(window, fullscreen);
 
+    /// <summary>The window's outer size in screen pixels.</summary>
+    public (int Width, int Height) WindowSize
+    {
+        get
+        {
+            int width, height;
+            return SDL_GetWindowSize(window, &width, &height)
+                ? (width, height)
+                : (Width, Height);
+        }
+    }
+
+    /// <summary>The window's top-left position in screen pixels.</summary>
+    public (int X, int Y) WindowPosition
+    {
+        get
+        {
+            int x, y;
+            return SDL_GetWindowPosition(window, &x, &y) ? (x, y) : (0, 0);
+        }
+    }
+
+    /// <summary>Resizes the window without changing the framebuffer or logical presentation.</summary>
+    public bool SetWindowSize(int width, int height) =>
+        width > 0 && height > 0 && SDL_SetWindowSize(window, width, height);
+
+    /// <summary>Moves the window without changing its size.</summary>
+    public bool SetWindowPosition(int x, int y) => SDL_SetWindowPosition(window, x, y);
+
     public void Dispose()
     {
         if (disposed)

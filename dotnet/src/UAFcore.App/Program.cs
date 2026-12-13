@@ -102,9 +102,20 @@ if (dumpPath is not null)
     return 0;
 }
 
-using var presenter = new SdlPresenter(640, 480, $"UAFcore — {design.Name}");
+string windowStatePath = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+    "DungeonCraft", "window.json");
+WindowState? savedWindow = WindowStateFile.Read(windowStatePath);
+bool fullscreen = savedWindow?.Fullscreen == true;
+
+using var presenter = new SdlPresenter(640, 480, $"UAFcore — {design.Name}", fullscreen);
+if (!fullscreen && savedWindow is { Width: > 0, Height: > 0 })
+{
+    presenter.SetWindowSize(Math.Max(savedWindow.Width, 320), Math.Max(savedWindow.Height, 200));
+    presenter.SetWindowPosition(savedWindow.X, savedWindow.Y);
+}
+
 var input = new SdlInputSource(640, 480);
-bool fullscreen = false;
 
 presenter.Present(game.Render());
 
@@ -147,6 +158,18 @@ while (game.Running)
 }
 
 Console.WriteLine($"{game.Steps} steps, ended at ({game.X}, {game.Y}) facing {game.Facing}");
+
+try
+{
+    var (width, height) = presenter.WindowSize;
+    var (x, y) = presenter.WindowPosition;
+    WindowStateFile.Write(windowStatePath, new WindowState(width, height, x, y, fullscreen));
+}
+catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+{
+    // Losing the window position is not worth turning a clean exit into a failure.
+}
+
 return 0;
 
 /// <summary>
