@@ -98,8 +98,9 @@ public static class EventJournal
     /// Copies the named design entry into the party's journal.
     /// </summary>
     /// <param name="expandTokens">
-    /// Substitutes the <c>^</c> tokens in the entry's text. <b>Required, because the port has no
-    /// equivalent to substitute with</b> — see the remarks.
+    /// Substitutes the <c>^</c> tokens in the entry's text. Supplied by the host because the
+    /// expander needs the live party, clock and global ASL; <see cref="Game"/> binds
+    /// <see cref="TextTokens.Expand"/>.
     /// </param>
     /// <remarks>
     /// <para>
@@ -140,20 +141,18 @@ public static class EventJournal
     /// immediately.
     /// </para>
     /// <para>
-    /// <b>The <c>^</c> tokens are expanded once, at collection time, and the expander is missing.</b>
+    /// <b>The <c>^</c> tokens are expanded once, at collection time.</b>
     /// The reference runs the text through <c>PreProcessText</c>
     /// (<c>UAFWin/FormattedText.cpp:823</c>) and stores the <i>result</i> (<c>:27560</c>), so
-    /// <c>^D</c> freezes the day the entry was collected rather than the day it is read, and
-    /// <c>StripInvalidChars</c> has already replaced byte 0x80 with a space in what is saved.
-    /// <c>PreProcessText</c> is not ported — nothing in this port expands <c>^</c> at all — so the
-    /// substitution arrives as a caller-supplied function rather than being approximated here.
-    /// Passing an identity function is a real behaviour difference for any design that uses a token,
-    /// not a no-op. Two things to know before porting it: the live code looks <c>^a</c>–<c>^z</c> up
-    /// in <c>globalData.global_asl</c> (<c>:950</c>) while the function's own header comment says
-    /// temp ASL (<c>:815</c>) and its dead length-counting pass used <c>temp_asl</c> (<c>:879</c>) —
-    /// the live global lookup is what actually happens; and <c>^10</c>–<c>^12</c> are parsed as
-    /// two-digit party slots (<c>:915</c>) while <c>^13</c> onwards is not, falling back to the
-    /// single-digit branch and leaving the second digit as literal text.
+    /// <c>^D</c> freezes the day the entry was collected rather than the day it is read.
+    /// <see cref="TextTokens.Expand"/> is the port of that function; it is passed in rather than
+    /// called here because the party, clock and global ASL live in <see cref="Game"/>. The
+    /// reference's byte-level <c>StripInvalidChars</c> is not reproduced — this port keeps text as
+    /// Unicode rather than signed bytes — so the token expansion is the behavioural part that
+    /// matters, and it follows the live branch: <c>^a</c>–<c>^z</c> read
+    /// <c>globalData.global_asl</c> (<c>:950</c>), not the temp ASL the header comment names, and
+    /// <c>^10</c>–<c>^12</c> are two-digit party slots (<c>:915</c>) while <c>^13</c> onwards
+    /// falls back to the single-digit branch and leaves the second digit as literal text.
     /// </para>
     /// </remarks>
     public static JournalOutcome Apply(JournalEvent journal,

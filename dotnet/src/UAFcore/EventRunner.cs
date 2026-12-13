@@ -4666,6 +4666,16 @@ public sealed class EventRunner
     public Func<string>? ActiveCharacterName { get; set; }
 
     /// <summary>
+    /// Expands the design's <c>^</c> tokens in displayed text; set by the host.
+    /// </summary>
+    /// <remarks>
+    /// <c>PreProcessText</c> (<c>UAFWin/FormattedText.cpp:823</c>) reads the party, the clock and
+    /// the global ASL, none of which the runner owns. Null leaves the text verbatim, which is the
+    /// old behaviour for a host that has not wired the party yet.
+    /// </remarks>
+    public Func<string, string>? ExpandText { get; set; }
+
+    /// <summary>
     /// Puts a yes/no question over the party menu (<c>ASK_YES_NO_MENU_DATA</c>).
     /// </summary>
     /// <remarks>
@@ -5150,6 +5160,13 @@ public sealed class EventRunner
         if (decoded.Length == 0)
         {
             return;
+        }
+
+        // PreProcessText runs on the text as it is displayed, not where the event is read: the
+        // day and party names are whatever they are when the player sees the box.
+        if (ExpandText is { } expand)
+        {
+            decoded = expand(decoded);
         }
 
         TextFormatter.Format(decoded, Box.Width, font!, Text);

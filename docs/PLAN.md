@@ -165,7 +165,7 @@ project honest:
 | Port commits | 420 since 2026-07-25 | `git log --since=2026-07-25` |
 | Working tree | clean after the modern-template commit | `git status` |
 | C# source | ~114,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,701 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
+| Test suite | **5,709 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
 | CI | last known green at the 2026-11-23 baseline; the new commit has not been pushed | `gh run list` |
 | Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish`; these predate the November fixes | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
@@ -193,6 +193,7 @@ from this baseline. The 2026-11-23 snapshot in the archived plan is historical.
 | **Screenshot review** | Player frames via `tools/dev-screenshots.py`; editor frame via the headless Skia test; `tools/compare-screenshots.py` for a port-vs-reference diff; captures land in gitignored `dev-screenshots/` | `docs/SCREENSHOTS.md` |
 | **Editor playtest** | File > Playtest launches the game on the open design, from a published executable or the development project | `GameLauncherTests` |
 | **Map editing, first slice** | Wall, blockage, zone, backdrop and step-event brushes/table with per-level undo/redo; wall-slot selection and blockage are shared between the Wall Slots tab and the map toolbar, so a door-art slot can be painted; edits survive switching levels, save and a fresh read | `LevelEditTests` |
+| **Text tokens** | `^D`/`^H`/`^M`, party slots `^1`–`^12`, bare `^`, and global-ASL `^a`–`^z` expand in displayed event text and journal entries; the `^10`–`^12` and `^9`/`^13` edge cases follow the reference's live branch | `TextTokensTests`, `EventTextTests` |
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **Camp QUIT** | Asks `QUIT THE GAME?`; YES stops the run, NO returns to camp | `EventCampTests` |
 | **Combat SPEED** | The 1–9 game-speed menu sets the automatic-fight delay; the setting does not end the turn | `CombatSessionTests`, `UAFcore.App` |
@@ -289,7 +290,7 @@ should not invent a byte-level conversion for it; instead:
 | **PL-07** | Monster spell target choice via Forth | Confirmed | P1 | M | Forth | AI uses the design's script; legal fallback; test |
 | **PL-08** | Turn undead summary + `TURN_ATTEMPT` hook: `GetAdjSkillValue(Skill_Turn)`, the `SA_Turn` integer table, per-monster `TURN_DATA` (`successDie`, min/max affected, whatToDo, numToTurn), the script hook, and the application half already in `TurnUndead` | Confirmed | P1 | L | PL-22 (skill computation) | A cleric's turn level and per-type counts match the reference; the design's `TURN_ATTEMPT` script filters categories; test |
 | **PL-09** | Level drain (`PreDrainLevel`) | Confirmed | P1 | M | — | Drain and restore across save/load; reference behaviour |
-| **PL-10** | Text token expander (`^D`, `^a`–`^z`) | Confirmed | P1 | S | — | Tokens expand in events/journal; tests |
+| **PL-10** | ~~Text token expander (`^D`, `^a`–`^z`)~~ — **done 2026-12-12**: `TextTokens.Expand` implements `PreProcessText`, wired to displayed event text and journal collection | — | — | — | — | `TextTokensTests`, `EventTextTests` |
 | **PL-11** | `EncounterEvent` (monsters approach) and `TavernTales` inert | Confirmed | P1 | M | — | Both execute and chain; visual |
 | **PL-12** | `PlayMovieEvent` + FFmpeg playback | Confirmed | P1 | M | MD-01 | Movie plays, skips, or degrades cleanly without FFmpeg |
 | **PL-13** | Several events sharing one cell (`EVENT_CONTROL` cell chain) | Confirmed | P1 | S/M | — | All events on a cell fire in order; test |
@@ -534,7 +535,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,701 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,709 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |

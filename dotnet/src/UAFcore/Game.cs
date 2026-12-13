@@ -209,6 +209,7 @@ public sealed class Game
             _ => [],
         };
         Runner.ActiveCharacterName = () => Party.Active?.Name ?? "THIS CHARACTER";
+        Runner.ExpandText = ExpandText;
         Runner.PartyJournal = () => Party.Journal;
         Runner.PartySize = () => Party.Count;
         Runner.AdvanceClock = minutes => Minutes += minutes;
@@ -650,11 +651,11 @@ public sealed class Game
         // The journal accumulates on the party, not on World -- the reference serializes it inside
         // PARTY::Serialize, above the quest and special-item records.
         //
-        // The `^` token expander (FormattedText.cpp:823) is NOT ported, so identity is passed and
-        // a design using ^D or ^a-^z gets the raw token. That is a real difference, not a stub.
+        // PreProcessText (FormattedText.cpp:823) runs once here, at collection time, so ^D freezes
+        // the day the party collected the entry rather than moving when the journal is read.
         Runner.ApplyJournal = journal =>
         {
-            var added = EventJournal.Apply(journal, design.Globals.Journal, Party, text => text);
+            var added = EventJournal.Apply(journal, design.Globals.Journal, Party, ExpandText);
             Message = added.Added ? "The party records what they have learned." : string.Empty;
         };
 
@@ -2894,6 +2895,13 @@ public sealed class Game
     /// </summary>
     private bool GlobalAslHas(string key) =>
         design.Globals.Attributes.Any(a => string.Equals(a.Key, key, StringComparison.Ordinal));
+
+    /// <summary>
+    /// The <c>^</c> expander for event and journal text, bound to the live party, clock and
+    /// global ASL.
+    /// </summary>
+    private string ExpandText(string text) =>
+        TextTokens.Expand(text, Party, Days, Hours, Minutes, Globals);
 
     private ZoneData? zones;
 
