@@ -90,7 +90,7 @@ public static class RolledCharacter
             Constitution: Score(AbilityNames[4]),
             Charisma: Score(AbilityNames[5]));
 
-        int hitPoints = HitPoints(made, design, seed);
+        int hitPoints = HitPoints(made, design, seed, abilities.Constitution);
         var (age, maxAge) = Ages(made, design, roll, startAge);
 
         return new RolledStats(abilities, hitPoints, age, maxAge,
@@ -118,7 +118,8 @@ public static class RolledCharacter
                                  made.Gender == Gender.Male, out _) ?? 0;
     }
 
-    private static int HitPoints(CharacterCreation made, LoadedDesign design, uint seed)
+    private static int HitPoints(CharacterCreation made, LoadedDesign design, uint seed,
+                                 int constitution)
     {
         var record = design.Classes?.GetValueOrDefault(made.ClassId ?? "");
         if (record is null)
@@ -135,10 +136,8 @@ public static class RolledCharacter
                 continue;
             }
 
-            // The constitution bonus DetermineHitDiceBonus reads is not ported -- the class's
-            // HIT_DICE_LEVEL_BONUS table indexed by an adjusted score. Zero until it is, which
-            // makes a tough character short by the bonus and never long.
-            rows.Add((1, 0, level => DiceAt(baseclass, level)));
+            int bonus = HitDiceBonus.Of(record, id, constitution);
+            rows.Add((1, bonus, level => DiceAt(baseclass, level)));
         }
 
         return NewCharacterHitPoints.Roll(rows, seed);
