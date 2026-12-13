@@ -156,24 +156,24 @@ project honest:
 
 ## 3. Verified current state
 
-### 3.1 Snapshot (2026-11-23)
+### 3.1 Snapshot (2026-12-12)
 
 | Fact | Value | Evidence |
 |---|---|---|
-| HEAD | `86788f5` | `git log -1` |
-| Last commit | 2026-08-30 | `git log` |
-| Port commits | 398 since 2026-07-25 | `git log --since=2026-07-25` |
-| Working tree | clean except `tools/release.sh` (adds editor packaging) | `git status` |
-| C# source | ~112,000 lines across 11 projects | `dotnet/src` line count |
-| Test suite | **5,695 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-11-23 |
-| CI | `.NET` and `Oracle (C++ reference build)` both green at HEAD | `gh run list` |
-| Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish` | filesystem |
+| HEAD | `7827821` | `git log -1` |
+| Last commit | 2026-11-23 | `git log` |
+| Port commits | 418 since 2026-07-25 | `git log --since=2026-07-25` |
+| Working tree | clean after the modern-template commit | `git status` |
+| C# source | ~114,000 lines across 11 projects | `dotnet/src` line count |
+| Test suite | **5,698 tests, all passing on macOS arm64** | full `dotnet test` run, 2026-12-12 |
+| CI | last known green at the 2026-11-23 baseline; the new commit has not been pushed | `gh run list` |
+| Published artifacts | `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64` in `out/publish`; these predate the November fixes | filesystem |
 | Editor views | 9 wired tabs (inspector + 8 editing/inspection panes); 131 generated dialog templates not wired | `dotnet/src/UAFedit` |
 | Status matrix | Generated from source at `docs/status-matrix.md` | `tools/status-matrix.py` |
-| Old plan | 10,633 lines, last updated 2026-08-30 | `wc -l docs/PORTING-PLAN.md` |
+| Old plan | 10,633 lines, archived 2026-11-23 | `wc -l docs/archive/PORTING-PLAN-2026-08-30.md` |
 
-The project has been **dormant since 2026-08-30**. The plan below assumes work resumes from this
-baseline; no commit after that date is required to start.
+Work resumed on 2026-11-23 with 20 commits; HEAD is that day's last commit. The plan below starts
+from this baseline. The 2026-11-23 snapshot in the archived plan is historical.
 
 ### 3.2 What is already done
 
@@ -196,7 +196,8 @@ baseline; no commit after that date is required to start.
 | **Inventory** | The screen is wired to the live party; USE (item spell or use-event, charges), DROP (live floor contents, saved and loaded) and IDENTIFY (shop free/paid) run | `EventInventoryScreenTests`, `SaveGameProjectionTests` |
 | **Camp QUIT** | Asks `QUIT THE GAME?`; YES stops the run, NO returns to camp | `EventCampTests` |
 | **Combat SPEED** | The 1–9 game-speed menu sets the automatic-fight delay; the setting does not end the turn | `CombatSessionTests`, `UAFcore.App` |
-| **Phase 5 — editor** | Shell, inspector, level/map view, event editor, six database editors, settings, cross-reference, save/new; reference editor loads a port-saved design | `UAFedit.*.Tests`, `UAFedit.Oracle.Tests` |
+| **Phase 5 — editor** | Shell, inspector, level/map view, event editor, database editors for items, monsters, spells and special abilities, settings, cross-reference, save/new; reference editor loads a port-saved design | `UAFedit.*.Tests`, `UAFedit.Oracle.Tests` |
+| **Modern template** | File > New copies a modern design (`Bcd5`/`CL5`/`RaceV3`, 5.29 databases, a 5.24 `Level001.lvl`); the reference editor loads a design saved from it without a new warning | `NewDesignTests`, `UAFedit.Oracle.Tests` |
 | **Phase 6 — FRUA importer** | End-to-end on `HEIRS`, `TUTORIAL`, `SL4-FATH`; oracle diff harness green; monster/NPC/class improvements over reference | `FruaImportOracleDiffTests`, `FruaImportLoadsTests` |
 | **Phase 7 — packaging** | Case-insensitive assets, self-contained publish, Windows/macOS/Linux packaging, migration guide, window scaling | `tools/release.sh`, `out/publish` |
 
@@ -217,7 +218,7 @@ remaining-work estimate. The archive keeps the full history; this table is the c
 | “148 GPDL sub-opcodes” | 16 enum names unimplemented; only 2 named/callable | VM switch |
 | “The Forth VM is partial” | Complete, including `RunTHINK` and six filters | `ForthMachine`, tests |
 | “`$GET_CHAR_EFFAC` unported” | Ported | test history; doc correction |
-| “`DefaultDesign` refused on all writable files” | Refused on 4 (above), writes `game.dat`, items, monsters, spells, ability | `RoundTripTests` |
+| “`DefaultDesign` refused on all writable files” | Still true for the legacy fixture (refused on 4, above); File > New now copies a modern template, which saves coherently | `RoundTripTests`, `NewDesignTests` |
 
 **Action:** before any new feature work, replace prose counts in code comments and docs with links
 to the generated matrix (QA-01) and correct the stale comments cited above (QA-07). The current
@@ -231,8 +232,10 @@ importer — is **done and oracle-backed**. What remains is mostly:
 1. A **small number of player-visible gaps** concentrated in inventory/camp commands, a few combat
    options, turn undead, outdoor maps, video and a handful of script hooks.
 2. A **large editor gap**: the main panes work, but the 118 MFC dialogs have not been turned into
-   workflows, map editing is read-only, undo/redo is absent, and the legacy template cannot be
-   fully saved.
+   workflows. Map editing has its first slice (walls, blockage, zones, backdrops and step events,
+   with per-level undo/redo); door/overlay selection through wall slots, level add/delete/reorder,
+   cell contents, the access overlay and a shared undo history are still open. The legacy fixture
+   still cannot be fully saved; File > New now starts from a modern template instead.
 3. **Platform polish**: FFmpeg, XMI, high-DPI/input, signing/notarization, real-hardware QA.
 4. **Truth maintenance**: stale comments, corpus tests that silently skip in CI, and a plan that
    no longer reflects the code.
@@ -252,7 +255,7 @@ confirmed by code, likely but unverified, or a verification task.
 | ID | Gap | Conf. | P | Size | Depends | Acceptance |
 |---|---|---|---|---|---|---|
 | **SR-01** | ~~Five event types have readers but no writers~~ — **done 2026-11-23**: `FlowControl`, `HealParty`, `JournalEvent`, `PlayMovieEvent`, `TakePartyItems` write and round-trip | — | — | — | — | `RemainingEventWriterTests` |
-| **SR-02** | Legacy tagged databases refuse to write: `classes.dat` CL1–CL4, `races.dat` RaceV1–V2; `baseclass.dat` Bcd1 refused | Confirmed | P0 | L | — | A modern template saves with no refusal; CL/Race conversions match reference; Bcd1 has a guided migration and a documented policy |
+| **SR-02** | **Modern template done 2026-12-12**: File > New no longer inherits the legacy `Bcd1`/`CL1`/`RaceV1` databases. **Still open:** converting an existing legacy design in place — `classes.dat` CL1–CL4, `races.dat` RaceV1–V2 and `baseclass.dat` Bcd1 still refuse to write, and Bcd1 has no guided migration yet | Partial | P0 | L | — | CL/Race conversions match reference; Bcd1 has a guided migration and a documented policy |
 | **SR-03** | ~~`DefaultDesign`'s `Level000.lvl` refuses numeric event keys~~ — **the editor path works 2026-11-23**: `LoadedDesign.Level` runs `EventIdUpgrade` against the databases and the level writes. The raw codec still refuses, by design | — | — | — | — | `LevelLegacyUpgradeTests` |
 | **SR-04** | Very old reader branches refused: `GLOBAL_STATS` < 0.661 vault, 0.6991–0.842 spell-special, `MONEY_SACK` < 0.911, packed spell parameters, `spellLimitsType` < 0.780 | Confirmed | P1/P2 | M | — | Each either implemented with a real fixture or formally documented as matching a reference refusal |
 | **SR-05** | `PIC_DATA::SetDefaults` unported; constructing a `PIC_DATA` from an int is needed to write some character/monster records | Likely | P1 | S | — | New `.chr`/record writes with a defaulted picture; test |
@@ -329,7 +332,7 @@ record-edit** tool; it is not yet a full authoring environment.
 | **ED-10** | Validation panel: links, missing assets, broken keys, scripts, version coherence | Confirmed | P0 | M | ED-05/06 | Pre-save report; blocks only on real errors; warnings explained |
 | **ED-11** | ~~Playtest from editor~~ — **done 2026-11-23**: File > Playtest launches `UAFcoreApp` or `dotnet run` on the open design | — | — | — | — | `GameLauncherTests` |
 | **ED-12** | Save/upgrade UX: atomic writes, backups, legacy conversion, reference-load check, bulk upgrade | Partial | P0 | M | SR-02/03 | Save never corrupts; upgrade is explained; reference opens the result |
-| **ED-13** | Modern template/new design: no Bcd1/CL1/RaceV1 in new designs | Confirmed | P0 | M | SR-02 | File > New produces a coherent modern design; reference opens it |
+| **ED-13** | ~~Modern template/new design: no Bcd1/CL1/RaceV1 in new designs~~ — **done 2026-12-12**: `dotnet/src/UAFedit/DefaultDesign.dsn` is a modern template committed with the editor, copied beside the executable and preferred by `DesignTemplate.Locate`; the legacy fixture stays in `src/UAFWinEd` | — | — | — | — | `NewDesignTests`, `UAFedit.Oracle.Tests` |
 | **ED-14** | FRUA import wizard + batch/CLI | Confirmed | P1 | M | IM-01 | Import from the UI and command line with progress/errors |
 | **ED-15** | Preferences, recent files, window state, help/about | Confirmed | P1 | S | — | Persist across launches |
 | **ED-16** | Cross-platform UI QA, keyboard navigation, accessibility | Confirmed | P1 | M | — | Screenshots at 100%/200% on 3 OS; keyboard reachable |
@@ -530,7 +533,7 @@ A frame fails if any of these is visible:
 
 | Layer | What it proves | Current state | Remaining work |
 |---|---|---|---|
-| Unit | Rules, parsers, VM, renderer | Strong (5,695 tests) | Keep green; add for new hooks |
+| Unit | Rules, parsers, VM, renderer | Strong (5,698 tests) | Keep green; add for new hooks |
 | Oracle diff | C# matches C++ on real data | Strong for serialization, GPDL, importer | Extend to new writers and visual frames |
 | Round trip | Load → save → reload loses nothing | Strong on corpus | Every file/design; fuzz; fixpoint in CI |
 | Corpus playthrough | Every event/level executes | Partial | Scripted run of all designs; fail on fallthrough |
@@ -715,8 +718,9 @@ mostly unblock the rest.
 8. **Combat SPEED** — **done 2026-11-23** (PL-05): the 1–9 menu sets the automatic-fight delay.
 9. **All five remaining event writers** — **done 2026-11-23** (SR-01): `FlowControl`, `HealParty`,
    `JournalEvent`, `PlayMovieEvent` and `TakePartyItems` write and round-trip.
-10. **Create the modern template** (ED-13/SR-02): a new-design template with `Bcd5`/`CL5`/`RaceV3`
-    and a modern level; assert File > New → Save → reference open with no new warning.
+10. **Create the modern template** (ED-13/SR-02) — **done 2026-12-12**: File > New copies a
+    `Bcd5`/`CL5`/`RaceV3` design with a modern level; `NewDesignTests` asserts the save is
+    coherent and `UAFedit.Oracle.Tests` asserts the reference opens it without a new warning.
 
 Then start M1 in earnest. Do not begin with the GPDL long tail or GLB art; they are not on the
 critical path.

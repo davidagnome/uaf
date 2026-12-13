@@ -23,13 +23,22 @@ public static class DesignTemplate
     private static readonly string[] DesignFolders = ["Data", "Resources"];
 
     /// <summary>
-    /// Where the template lives, or null when it cannot be found.
+    /// Where the modern template lives, or null when it cannot be found.
     /// </summary>
     /// <remarks>
-    /// Beside the executable first, which is where a built editor would ship it; then up the tree
-    /// for the copy in the source, which is where it is during development. A design is identified
-    /// by having <c>Data/game.dat</c>, not by its name, so a folder that merely happens to be
-    /// called <c>DefaultDesign.dsn</c> is not mistaken for one.
+    /// <para>
+    /// Beside the executable first, which is where a built editor ships it; then up the tree for
+    /// the copy in the source, which is where it is during development. A design is identified by
+    /// having <c>Data/game.dat</c>, not by its name, so a folder that merely happens to be called
+    /// <c>DefaultDesign.dsn</c> is not mistaken for one.
+    /// </para>
+    /// <para>
+    /// <b>The modern template is preferred over the legacy one.</b> The reference editor's
+    /// template is still in <c>src/UAFWinEd/DefaultDesign.dsn</c> and is the oracle's fixture, but
+    /// its <c>Bcd1</c>/<c>CL1</c>/<c>RaceV1</c> records cannot be written by this port. A new
+    /// design made from that folder would be un-editable in exactly the databases that matter.
+    /// <see cref="LocateLegacy"/> keeps it reachable for the migration tests.
+    /// </para>
     /// </remarks>
     public static string? Locate()
     {
@@ -39,10 +48,28 @@ public static class DesignTemplate
             return beside;
         }
 
+        return Walk("dotnet", "src", "UAFedit", "DefaultDesign.dsn")
+            ?? Walk("src", "UAFedit", "DefaultDesign.dsn")
+            ?? LocateLegacy();
+    }
+
+    /// <summary>
+    /// Where the reference editor's legacy template lives, or null when it cannot be found.
+    /// </summary>
+    /// <remarks>
+    /// Kept separate from <see cref="Locate"/> because the port cannot write its three tagged
+    /// databases. It is the fixture for the legacy-upgrade tests and for any future guided
+    /// migration; it is not what File &gt; New should copy.
+    /// </remarks>
+    public static string? LocateLegacy() =>
+        Walk("src", "UAFWinEd", "DefaultDesign.dsn");
+
+    private static string? Walk(params string[] relative)
+    {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)
         {
-            string candidate = Path.Combine(dir.FullName, "src", "UAFWinEd", "DefaultDesign.dsn");
+            string candidate = Path.Combine([dir.FullName, .. relative]);
             if (IsDesign(candidate))
             {
                 return candidate;
@@ -92,11 +119,22 @@ public static class DesignTemplate
     /// a non-empty folder is the whole safety of this</b>: a new design that merged itself into an
     /// existing one would be indistinguishable from a corrupted design afterwards.
     /// </exception>
-    public static string CreateAt(string destination)
+    public static string CreateAt(string destination) => CreateAt(destination, Locate());
+
+    /// <summary>
+    /// Copies <paramref name="templateRoot"/> into <paramref name="destination"/>, which must be
+    /// empty or absent.
+    /// </summary>
+    /// <param name="templateRoot">
+    /// The design folder to copy, or null to use <see cref="Locate"/>. The override exists so a
+    /// test — or a deliberate guided migration — can start from the legacy template without
+    /// changing which template File &gt; New uses.
+    /// </param>
+    public static string CreateAt(string destination, string? templateRoot)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
 
-        if (Locate() is not { } template)
+        if (templateRoot is not { } template || !IsDesign(template))
         {
             throw new InvalidOperationException(
                 "The template design could not be found. It should sit beside the editor as "
