@@ -318,8 +318,12 @@ public sealed class Game
             }
 
             var record = design.Spell(spellId);
-            var plan = NonCombatCast.Plan(who, Party.Members, record, memorized,
-                                          requireCaster: requireCaster);
+            int casterLevel = record is null
+                ? SpellCasterLevel.CasterOwnLevel
+                : SpellCasterLevel.Find(record, who, Scripts, ScriptHost);
+
+            var plan = NonCombatCast.Plan(who, Party.Members, record, memorized, casterLevel,
+                                          requireCaster);
 
             if (plan.NeedsSelection)
             {
