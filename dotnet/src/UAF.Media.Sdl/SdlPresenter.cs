@@ -34,7 +34,7 @@ public sealed unsafe class SdlPresenter : IPresenter
     /// <paramref name="height"/> are the framebuffer's size, not necessarily the window's.
     /// </summary>
     public SdlPresenter(int width, int height, string title = "Dungeon Craft",
-                        bool fullscreen = false)
+                        bool fullscreen = false, bool vsync = true)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
@@ -44,7 +44,10 @@ public sealed unsafe class SdlPresenter : IPresenter
 
         // Resizable so the player can scale the window; the logical presentation below letterboxes
         // the 4:3 framebuffer into whatever the window is, so the pixel art is never stretched.
-        var flags = SDL_WindowFlags.SDL_WINDOW_RESIZABLE;
+        // HIGH_PIXEL_DENSITY lets SDL use the native framebuffer on a Retina/HiDPI display; the
+        // logical 640x480 presentation still does the scaling.
+        var flags = SDL_WindowFlags.SDL_WINDOW_RESIZABLE
+                  | SDL_WindowFlags.SDL_WINDOW_HIGH_PIXEL_DENSITY;
         if (fullscreen)
         {
             flags |= SDL_WindowFlags.SDL_WINDOW_FULLSCREEN;
@@ -88,6 +91,13 @@ public sealed unsafe class SdlPresenter : IPresenter
 
         SDL_SetTextureBlendMode(texture, SDL_BlendMode.SDL_BLENDMODE_NONE);
         SDL_SetTextureScaleMode(texture, SDL_ScaleMode.SDL_SCALEMODE_NEAREST);
+
+        // Vsync is a request, not a promise: the dummy/headless driver and some remote displays
+        // refuse it. A failed request leaves the renderer uncapped rather than failing startup.
+        if (vsync)
+        {
+            SDL_SetRenderVSync(renderer, 1);
+        }
     }
 
     public int Width { get; }

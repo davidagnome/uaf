@@ -375,7 +375,7 @@ ED-01 is the decision that prevents months of accidental dialog cloning.
 | **MD-01** | FFmpeg decoder assembly (optional, packaged, licensed) | Confirmed | P1 | M | — | `.avi` movies decode; no-FFmpeg build degrades to a skipped cutscene |
 | **MD-02** | XMI→MIDI conversion for FRUA; sound/music import | Confirmed | P1 | M | — | FRUA `.XMI` plays via MeltySynth; import test |
 | **MD-03** | PSD decoder | Confirmed | P2 | S | — | Only if a design needs it; document otherwise |
-| **MD-04** | High-DPI/retina, fullscreen, vsync, window persistence. **Fullscreen and window persistence done 2026-12-13:** F11/Alt+Enter toggle presentation, and size/position/fullscreen are saved per user and restored on launch. **Still open:** vsync, high-DPI/retina screenshots and frame pacing | Partial | P1 | M | — | 100%/200% screenshots on 3 OS; frame pacing |
+| **MD-04** | High-DPI/retina, fullscreen, vsync, window persistence. **Fullscreen, persistence, vsync and the high-density window flag done 2026-12-13:** F11/Alt+Enter toggle presentation, size/position/fullscreen are saved per user and restored, and the SDL renderer requests vsync with the HiDPI flag. **Still open:** actual high-DPI/retina screenshot review and frame pacing on each OS | Partial | P1 | M | — | 100%/200% screenshots on 3 OS; frame pacing |
 | **MD-05** | Gamepad/touch input and key remapping | Confirmed | P1 | M | — | Controller and touch drive the game; bindings persist |
 | **MD-06** | Audio polish: soundfont discovery, missing files, volumes, queues | Partial | P1 | S | — | No crash on missing sound; volume/pause correct |
 | **MD-07** | Performance benchmarks and budgets | Confirmed | P0 | M | — | CI benchmark; 60 fps at target; memory budget |
