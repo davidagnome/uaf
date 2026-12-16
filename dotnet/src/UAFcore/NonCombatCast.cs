@@ -159,8 +159,8 @@ public static class NonCombatCast
     /// anything, so a spell without one does nothing whatsoever — not even a screen.
     /// </param>
     /// <param name="casterLevel">
-    /// What the <c>SPELL_CASTER_LEVEL</c> script answered, or −1 for none. Not ported; −1 means
-    /// the caster's own level, which is what a design without that hook gets.
+    /// What the <c>SPELL_CASTER_LEVEL</c> script answered, or −1 for none. <see cref="Game"/>
+    /// runs the hook; −1 means the caster's own level, which is what a design without it gets.
     /// </param>
     /// <remarks>
     /// <para>

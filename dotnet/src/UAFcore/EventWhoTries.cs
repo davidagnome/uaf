@@ -118,16 +118,9 @@ public readonly record struct WhoTriesOutcome(bool Succeeded, TrialAction Action
 /// engine ignores it.
 /// </para>
 /// <para>
-/// <b>Not ported: the <c>Attempt</c> script hook</b> (<c>:12248</c>–<c>:12275</c>). An event
-/// attribute named <c>Attempt</c> lists global scripts, each run through
-/// <c>RunGlobalScript("$EVENT_WhoTries_Attempt", …)</c> with the character as context; if hook
-/// parameter 0 comes back as exactly <c>"N"</c> the success is vetoed. The port has no
-/// <c>HOOK_PARAMETERS</c> block and no run-a-global-script-by-name bridge, so there is nothing to
-/// call into and this is state the port does not have rather than something approximated. Note
-/// two edges for whoever wires it later: the hook only runs when the checks have <i>already</i>
-/// passed, so it can veto a success but never rescue a failure; and parameter 0 is read once
-/// <i>after</i> the whole list has run, so a later script's silence does not clear an earlier
-/// script's veto — but a later script writing anything else does.
+/// <b>The <c>Attempt</c> script hook is implemented by <see cref="WhoTriesVeto"/>.</b> The event
+/// attribute lists global scripts; a reply of <c>"N"</c> in slot 0 vetoes a check that has already
+/// passed. The last script's answer wins.
 /// </para>
 /// <para>
 /// <b>No shipped design contains one.</b> <c>WhoTries</c> is one of the eleven event types that

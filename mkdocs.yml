@@ -17,7 +17,9 @@ plugins:
   - search
 nav:
   - Home: index.md
+  - Status: STATUS.md
   - Plan: PLAN.md
+  - History: HISTORY.md
   - Status matrix: status-matrix.md
   - File format: SERIALIZATION.md
   - Migration: MIGRATION.md

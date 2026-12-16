@@ -181,10 +181,9 @@ public static class Training
     /// so that they cannot drift apart if one day it can.
     /// </para>
     /// <para>
-    /// <b>Not ported:</b> the thief-skill and spell-ability recalculations that follow
-    /// (<c>SetThiefSkills</c>, <c>UpdateSpellAbility</c>), and the initial magic-user spell pick —
-    /// which the reference itself disables with a hard <c>PickSpells = FALSE</c> two lines after
-    /// computing it.
+    /// Thief-skill recalculation (<c>SetThiefSkills</c>) is not ported. Spell ability is derived
+    /// from current levels on demand by <c>Game.SchoolAbilitiesOf</c>; the reference's initial
+    /// magic-user spell pick is disabled by <c>PickSpells = FALSE</c>.
     /// </para>
     /// </remarks>
     public static TrainingOutcome Train(TrainingHallEvent hall, Character who, TrainingRules rules,

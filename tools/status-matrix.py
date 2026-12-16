@@ -88,19 +88,19 @@ def editor() -> tuple[int, list[str]]:
 
 
 def media() -> list[tuple[str, str, str]]:
-    files = "\n".join(p.name for p in (SRC / "UAF.Media").rglob("*.cs"))
-    rows = [
+    media_files = {p.name for p in (SRC / "UAF.Media").rglob("*.cs")}
+    sdl_files = {p.name for p in (SRC / "UAF.Media.Sdl").rglob("*.cs")}
+    legacy = "SDL3_image" if "SdlImageDecoder.cs" in sdl_files else "no"
+    video = "MoviePlayer abstraction only" if "MoviePlayer.cs" in media_files else "no"
+    return [
         ("PNG", "yes", "managed PngDecoder"),
-        ("BMP / PCX / JPG / TGA", "SDL3_image" if "SdlImageDecoder" else "no", "UAF.Media.Sdl"),
+        ("BMP / PCX / JPG / TGA", legacy, "UAF.Media.Sdl"),
         ("PSD", "no", "no corpus fixture"),
-        ("AVI / video", "no", "FFmpeg adapter not written"),
+        ("AVI / video", "no", f"{video}; FFmpeg adapter not written"),
         ("WAV / MP3", "yes", "managed decoders"),
         ("MIDI", "yes", "MeltySynth"),
         ("XMI (FRUA music)", "no", "needs XMI -> MIDI conversion"),
     ]
-    if "MoviePlayer" not in files:
-        rows[3] = ("AVI / video", "no", "MoviePlayer abstraction only")
-    return rows
 
 
 def test_counts() -> dict[str, int]:
@@ -143,8 +143,8 @@ def render() -> str:
     lines.append(f"- Tests (`[Fact]` / `[Theory]` / `[InlineData]`): "
                  f"{counts['facts']} / {counts['theories']} / {counts['inline']}")
     lines.append("")
-    lines.append("The tests named in the plan are the proof; this table makes the shape of the "
-                 "remaining work visible.")
+    lines.append("Tests named in PLAN.md and STATUS.md are the proof; this table makes the shape "
+                 "of the remaining work visible.")
     lines.append("")
     lines.append("## Events")
     lines.append("")
@@ -163,8 +163,9 @@ def render() -> str:
     lines.append("")
     inert_text = (f"Inert: {', '.join(sorted(INERT))}. "
                   if INERT else "No inert event types. ")
+    readable = len((set(types) - UNREADABLE) & readers)
     lines.append(f"**{len(types)} design event types.** "
-                 f"{len(writers)} write, {len(types) - len(UNREADABLE)} read. "
+                 f"{len(writers)} write, {readable} read. "
                  f"{inert_text}"
                  f"No serialized shape: {', '.join(sorted(UNREADABLE))}.")
     lines.append("")
@@ -185,11 +186,10 @@ def render() -> str:
     lines.append("")
     lines.append(f"- Generated dialog templates: **{generated}**, not wired into the project.")
     lines.append(f"- Wired tabs: {', '.join(f'`{t}`' for t in tabs)}.")
-    lines.append("- Map editing: wall, blockage, zone, backdrop and step-event brushes with "
-                 "per-level undo/redo; wall-slot selection and blockage are shared with the map "
-                 "toolbar. Still open: overlay art preview, level add/delete/reorder, cell "
-                 "contents, the access overlay, a shared undo history, and the dialog workflows "
-                 "(see PLAN.md §4.3).")
+    lines.append("- Map editing: wall, blockage, zone, backdrop and step-event brushes, "
+                 "duplicate/delete level, wall-slot/blockage sync and per-level undo/redo. "
+                 "Open: overlay art preview, level reorder, cell contents, access overlay, "
+                 "shared undo history and dialog workflows (see PLAN.md).")
     lines.append("")
     lines.append("## Media")
     lines.append("")
@@ -200,8 +200,8 @@ def render() -> str:
     lines.append("")
     lines.append("## Corpus and CI")
     lines.append("")
-    lines.append("- `reference/` is gitignored. Tests that need it return early, so a green CI run "
-                 "is not proof the corpus was exercised (PLAN.md §7.2, QA-04).")
+    lines.append("- `reference/` is gitignored. Tests that need it return early, so a green CI "
+                 "run is not proof the corpus was exercised (QA-04).")
     lines.append("- The committed `DefaultDesign` always runs.")
     lines.append("- The .NET workflow fetches one tier-3 fixture; the broader corpus is not fetched.")
     lines.append("")

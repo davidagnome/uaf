@@ -11,17 +11,15 @@ public sealed record AvailableSpell(SpellRecord Spell, int Probability);
 /// </summary>
 /// <remarks>
 /// <para>
-/// Four filters in order, and the fourth is a script hook that defaults to certainty — so a
-/// design that writes no hook behaves identically here. The same shape as
-/// <c>IS_BASECLASS_ALLOWED</c> in the class filter: the scripting phase will add refusals this
-/// port currently grants.
+/// Four filters in order. The fourth is the design's <c>KNOWABLE_SPELLS</c> hook, passed in by
+/// the caller and defaulting to certainty. No scripted caller is wired yet, and the creation
+/// spell screen has no host builder.
 /// </para>
 /// <para>
 /// <b>The character's own test is injected rather than reached for.</b>
 /// <c>CHARACTER::CanKnowSpell</c> asks the character's <c>spellAbility</c> for a per-school
-/// maximum level, which <c>UpdateSpellAbility</c> derives — a chain this port has not built. A
-/// caller supplies the answer, exactly as <see cref="Training"/> takes two functions rather than
-/// a whole design, so the rest of the rule can be exercised now.
+/// maximum level; <c>Game</c> derives those tables on demand for MEMORIZE, and a caller here
+/// supplies the answer so the rule stays testable.
 /// </para>
 /// </remarks>
 public static class SpellAvailability
@@ -43,7 +41,8 @@ public static class SpellAvailability
     /// </param>
     /// <param name="probability">
     /// The <c>KNOWABLE_SPELLS</c> hook's answer, or null for "no opinion" — which is
-    /// <see cref="CertainProbability"/>. Not ported; a caller with no script runner passes null.
+    /// <see cref="CertainProbability"/>. Not wired to a script runner yet; a caller with no hook
+    /// passes null.
     /// </param>
     /// <returns>The spells on offer and the highest level among them.</returns>
     /// <remarks>

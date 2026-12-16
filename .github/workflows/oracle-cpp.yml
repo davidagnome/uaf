@@ -2,7 +2,7 @@
 #
 # Purpose: the C# port in dotnet/ is validated by diffing its output against this
 # build's output on identical inputs. See docs/archive/PORTING-PLAN-2026-08-30.md Phase 0 and
-# docs/PLAN.md §7 for the current verification strategy.
+# docs/PLAN.md for the current verification strategy.
 #
 # The build and dump steps are GATING: the tree builds green as of the v143 retarget, so a
 # regression must fail the job rather than be quietly summarised. Only the two environment

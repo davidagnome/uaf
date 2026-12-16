@@ -46,7 +46,9 @@ return early rather than failing.
 | `dotnet/src/UAF.Import.Frua` | Fixed-format FRUA importer |
 | `dotnet/tests` | xUnit tests by layer |
 | `src` | C++ reference implementation, used as the oracle |
-| `docs/PLAN.md` | Current plan, gaps and release criteria |
+| `docs/STATUS.md` | Measured current state and verification limits |
+| `docs/PLAN.md` | Forward plan, open work, milestones and criteria |
+| `docs/HISTORY.md` | Short milestone timeline |
 | `docs/status-matrix.md` | Generated event/file/dialog coverage |
 
 ## Rules for changes
@@ -66,6 +68,7 @@ return early rather than failing.
 
 ## Plan and status
 
-Read `docs/PLAN.md` §3 for the measured state and §4 for the workstreams. Work that is not on the
-plan can still be useful, but record it as a decision or a TODO rather than silently expanding the
-1.0 scope. `docs/status-matrix.md` is generated at HEAD before a status refresh.
+Read `docs/STATUS.md` for measured state and `docs/PLAN.md` for open work and acceptance
+criteria. Work that is not on the plan can still be useful, but record it as a decision or a TODO
+rather than silently expanding the 1.0 scope. `docs/status-matrix.md` is generated at HEAD before a
+status refresh.

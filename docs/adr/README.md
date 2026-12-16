@@ -1,7 +1,6 @@
 # Architecture decision records
 
-One page per decision that would be expensive to revisit by reading the code. The plan's
-`§10.2` names the starting set.
+One page per decision that would be expensive to revisit by reading the code.
 
 | ADR | Decision |
 |---|---|

@@ -10,8 +10,9 @@ and editor, and the active .NET 10 cross-platform port:
 * **`UAF.Serialization`** — the byte-compatible design file layer shared by both.
 
 The port reads the design versions the original tools accept and writes the current format, so
-existing designs keep working. The current plan, status and remaining work are in
-[`docs/PLAN.md`](docs/PLAN.md).
+existing designs keep working. Measured state is in [`docs/STATUS.md`](docs/STATUS.md), the
+forward plan in [`docs/PLAN.md`](docs/PLAN.md), and the timeline in
+[`docs/HISTORY.md`](docs/HISTORY.md).
 
 Previously known as Unlimited Adventures Forever / UAForever (UAF).
 
@@ -35,7 +36,8 @@ Self-contained packages for Windows, macOS and Linux are produced by `tools/publ
 * `UAFWin` / `UAFWinEd` — latest compiled Windows binaries
 * `oracle` — C++ JSON dumper and golden fixtures used to validate the port
 * `tools` — publish, release and oracle helper scripts
-* `docs` — [`PLAN.md`](docs/PLAN.md), [`status-matrix.md`](docs/status-matrix.md),
+* `docs` — [`STATUS.md`](docs/STATUS.md), [`PLAN.md`](docs/PLAN.md),
+  [`HISTORY.md`](docs/HISTORY.md), [`status-matrix.md`](docs/status-matrix.md),
   [`PERFORMANCE.md`](docs/PERFORMANCE.md), [`SCREENSHOTS.md`](docs/SCREENSHOTS.md),
   [`SERIALIZATION.md`](docs/SERIALIZATION.md), [`MIGRATION.md`](docs/MIGRATION.md),
   [`CONTRIBUTING.md`](docs/CONTRIBUTING.md), [`DIVERGENCES.md`](docs/DIVERGENCES.md),

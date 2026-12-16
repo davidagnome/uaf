@@ -4383,10 +4383,9 @@ public sealed class EventRunner
     /// Puts the current step on screen, or ends the generator when it runs out of ported ones.
     /// </summary>
     /// <remarks>
-    /// <b>Four of the ten steps run.</b> Race, gender, class and alignment are one screen with
-    /// four sources; stats, name, icon, small picture and the two spell screens each need
-    /// machinery the port does not have — an ability roller, text entry, an art picker — and the
-    /// generator stops and says which rather than producing half a character.
+    /// All ten steps are implemented here; the host supplies the stats, art, spell and save
+    /// callbacks. <c>Game</c> does not yet supply the spell-screen builder, so creation skips
+    /// spell selection for now.
     /// </remarks>
     private EventStep ShowCreationStep()
     {

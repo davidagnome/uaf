@@ -1,7 +1,8 @@
 # Release checklist
 
-The 1.0 checklist from `docs/PLAN.md` Appendix C, with the commands this repository actually
-uses. A tag is only cut when every box is checked or explicitly waived.
+The 1.0 release checklist, with the commands this repository actually uses. Scope and exit
+criteria are in [PLAN.md](PLAN.md); measured state is in [STATUS.md](STATUS.md). A tag is only cut
+when every box is checked or explicitly waived.
 
 ## Before the tag
 
@@ -17,7 +18,7 @@ uses. A tag is only cut when every box is checked or explicitly waived.
 - [ ] Video, sound, outdoor combat and save/load have been exercised with a design that uses them.
 - [ ] Missing soundfont/FFmpeg produces a clean degradation, not a crash.
 - [ ] `THIRD-PARTY-NOTICES.md` matches the shipped dependencies; the GPL source offer is present.
-- [ ] `README.md`, `docs/PLAN.md`, `docs/MIGRATION.md`, `docs/DIVERGENCES.md` and the ADRs are current.
+- [ ] `README.md`, `docs/STATUS.md`, `docs/PLAN.md`, `docs/HISTORY.md`, `docs/MIGRATION.md`, `docs/DIVERGENCES.md` and the ADRs are current.
 - [ ] No P0 or P1 gap is open without a written waiver.
 
 ## Tag

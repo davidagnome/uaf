@@ -38,8 +38,8 @@ public readonly record struct TurnData(string UndeadType, int NumberToTurn, bool
 /// stopped being an enum: it tests for a sentinel, calls <c>NotImplemented(0x145ab)</c>, and
 /// returns zero, with the line that would reach the table left commented out beside it
 /// (<c>:629</c>). Nothing else calls either function. So the table is never consulted, and
-/// <b>turning is entirely design-scripted</b> through the <c>TURN_ATTEMPT</c> hook. Not ported, for
-/// the same reason the other dead branches were not.
+/// <b>turning is entirely design-scripted</b> through the <c>TURN_ATTEMPT</c> hook. The dead table
+/// is not ported.
 /// </para>
 /// <para>
 /// What remains — and what this is — is the application half: given which categories the cleric

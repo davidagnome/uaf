@@ -7,8 +7,7 @@ namespace UAFcore.Tests;
 /// Covers the character generator's spine and the rules behind what each step offers.
 /// </summary>
 /// <remarks>
-/// The first wizard in the port: ten screens in sequence, each writing into one shared character.
-/// Four of the ten run.
+/// The generator has ten steps in sequence, each writing into one shared character.
 /// </remarks>
 public class CharacterCreationTests
 {

@@ -9,7 +9,9 @@ Adventures. The original Windows C++ implementation remains in the repository as
 
 ## Start here
 
+- [Current status](STATUS.md)
 - [Plan and remaining work](PLAN.md)
+- [Milestone history](HISTORY.md)
 - [Generated status matrix](status-matrix.md)
 - [Design migration](MIGRATION.md)
 - [File-format reference](SERIALIZATION.md)

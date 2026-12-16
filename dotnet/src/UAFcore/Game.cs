@@ -151,7 +151,7 @@ public sealed class Game
         }
 
         // Damage and healing act on the party through PartyAffect, so neither needs the player to
-        // choose anyone -- unlike WhoTries and WhoPays, which do and are not wired yet.
+        // choose anyone -- unlike WhoTries and WhoPays, which act on the active character.
         Runner.ApplyDamage = damage =>
         {
             var hurt = EventDamage.Apply(damage, Party, sides => Dice(sides));

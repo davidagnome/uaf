@@ -1,0 +1,18 @@
+# History
+
+Short timeline of the .NET 10 port. The full 2026 porting log, including format archaeology and
+code citations, remains in [archive/PORTING-PLAN-2026-08-30.md](archive/PORTING-PLAN-2026-08-30.md).
+
+| Date | Milestone | Outcome | Evidence |
+|---|---|---|---|
+| 2026-07-25 | Port started | .NET solution and first port commits on top of the existing C++ repository | `22a9315` |
+| 2026-07-26–30 | Oracle, readers, GPDL and media foundation | C++ JSON oracle and golden fixture; archive/LZW and record readers; GPDL compiler/VM; SDL3 framebuffer, PNG, fonts and media interfaces | `186d321`, `37ac749`, `5b5bc87`, `4642542` |
+| 2026-08-01–06 | Player engine and serialization writers | Level walk, events, combat, town services, character creation, savegames and archive/record writers; Phase 1 exit met | `7d01699`, `c45652f`, `b76dd16`, `cabbb53` |
+| 2026-08-09–15 | Rules and scripting | GPDL compiler goldens match the reference; Forth VM runs the shipped AI script; reachable GPDL sub-opcodes implemented (370/386; 2 blocked, 14 unreachable) | `dca373d`, `cb329ee`, `GpdlOracleDiffTests` |
+| 2026-08-15–23 | Editor foundation | Shell and database editors, save/reopen, File > New, JSON character files and legacy level-key upgrades; reference editor opens a port-saved design | `a54d821`, `9dbeaf1`, `489508f`, `UAFedit.Oracle.Tests` |
+| 2026-08-29 | FRUA importer | Fixed-format FRUA files and all 35 event types import; `HEIRS`, `TUTORIAL` and `SL4-FATH` load and render; oracle diff harness green | `d95ac81`, `90bf173`, `8126f45`, `FruaImportOracleDiffTests` |
+| 2026-08-29–30 | Packaging and launch | Self-contained publish, case-insensitive assets, window scaling, `tools/release.sh`, design picker and editor path launch | `f994242`, `de8eef5`, `e95b3dd`, `86788f5` |
+| 2026-11-23 | Plan reset and player/editor increments | Old plan archived; vision plan installed; inventory USE/DROP/IDENTIFY, camp QUIT, combat SPEED, remaining event writers, map editing/playtest, save projections, benchmark and screenshot tools | `848a39b`, `66c6424`–`7827821` |
+| 2026-12-12 | Event execution and editor editing | Modern template, text tokens, Encounter/Tavern/Movie events, item/monster undo, corpus report and tag release workflow | `8b378dc`, `f4931ff`, `8dbe13e`, `45ec561`, `284d48a` |
+| 2026-12-13 | Hooks, fixpoint, presentation and release docs | Spell/ability/event undo, duplicate/delete level, constitution hit-dice bonus, `SPELL_CASTER_LEVEL`, `IS_BASECLASS_ALLOWED`, five-design save/load fixpoint, fullscreen/window state/vsync/HiDPI, crash log, docs site, ADRs, release checklist and version stamping | `01a921d`, `2bf77fc`, `67847c6` |
+| 2026-12-15 | Status audit | Measured state separated into `STATUS.md`; plan and timeline shortened; generated status matrix refreshed | `docs/STATUS.md`, `docs/PLAN.md`, `docs/HISTORY.md` |

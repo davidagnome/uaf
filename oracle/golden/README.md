@@ -1,7 +1,7 @@
 # Golden oracle dumps
 
 Canonical JSON produced by the **C++ reference implementation**, used to validate the .NET port.
-See `docs/PLAN.md` §7 (verification).
+See `docs/PLAN.md` (verification) and `docs/STATUS.md`.
 
 ## How these are produced
 

@@ -290,10 +290,9 @@ public static class CreationChoices
     /// baseclasses, so a designer writing the list to mean "only these" would be surprised.
     /// </para>
     /// <para>
-    /// <b>Not ported: the <c>IS_BASECLASS_ALLOWED</c> hook.</b> The reference also runs a script
-    /// per baseclass with the race and gender as parameters, and a reply beginning <c>N</c>
-    /// removes the class. An empty reply means no opinion, so a design that does not write the
-    /// hook behaves identically here — and one that does will offer classes it should not.
+    /// <b><c>IS_BASECLASS_ALLOWED</c> is applied by <see cref="Game"/></b> through
+    /// <paramref name="isAllowed"/>: a reply beginning <c>N</c> removes the class, and an empty
+    /// reply is no opinion.
     /// </para>
     /// </remarks>
     public static List<CreationChoice> ClassesFor(
