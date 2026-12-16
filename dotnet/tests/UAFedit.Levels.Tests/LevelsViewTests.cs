@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using UAFedit.Map;
 
@@ -169,6 +170,65 @@ public class LevelsViewTests
             Assert.Equal(10, map.Model.Height);
             Assert.Equal("Reeftest", model.SelectedLevel!.Name);
         });
+    }
+
+    /// <summary>
+    /// Projection and rotation bind through to the map, and a pointer move/click in isometric
+    /// mode updates hover and selection through the same properties the tools use.
+    /// </summary>
+    [Fact]
+    public void Isometric_projection_binds_and_pointer_hits_reach_the_panel()
+    {
+        string scratch = Path.Combine(Path.GetTempPath(), $"uaf-iso-view-{Guid.NewGuid():N}");
+        UAFcore.DesignTemplate.CreateAt(scratch);
+
+        try
+        {
+            OnUiThread(view =>
+            {
+                using var design = UAFcore.LoadedDesign.Open(scratch,
+                    role: UAF.Serialization.ArchiveRole.Editor);
+                var model = view.Open(design);
+                var map = Assert.Single(view.GetVisualDescendants().OfType<LevelMapView>());
+                var panel = model.Panel!;
+                var window = Assert.IsType<Window>(TopLevel.GetTopLevel(view));
+
+                panel.Projection = MapProjection.Isometric;
+                panel.Rotation = MapViewRotation.Deg90;
+                window.UpdateLayout();
+
+                Assert.Equal(MapProjection.Isometric, map.Projection);
+                Assert.Equal(MapViewRotation.Deg90, map.Rotation);
+
+                panel.RotateRightCommand.Execute(null);
+                Assert.Equal(MapViewRotation.Deg180, map.Rotation);
+                Assert.Contains("180°", panel.CompassLabel);
+
+                map.ScrollToShow(1, 1);
+                window.UpdateLayout();
+                var layout = map.IsometricLayout;
+                var local = layout.CellCenterScreen(1, 1);
+                var topLeft = map.TranslatePoint(new Point(0, 0), window);
+                Assert.NotNull(topLeft);
+                var windowPoint = new Point(topLeft.Value.X + local.X, topLeft.Value.Y + local.Y);
+
+                window.MouseMove(windowPoint, RawInputModifiers.None);
+                Assert.NotNull(map.HoverHit);
+                Assert.Equal((1, 1), (map.HoverHit.Value.X, map.HoverHit.Value.Y));
+
+                window.MouseDown(windowPoint, MouseButton.Left, RawInputModifiers.None);
+                window.MouseUp(windowPoint, MouseButton.Left, RawInputModifiers.None);
+                Assert.Equal(new MapPoint(1, 1), panel.SelectedCell);
+                Assert.Equal(UAFcore.Facing.North, panel.SelectedSide);
+            });
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
     }
 
     /// <summary>

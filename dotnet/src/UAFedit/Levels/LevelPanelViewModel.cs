@@ -87,6 +87,10 @@ public sealed partial class LevelPanelViewModel : ObservableObject
     public static IReadOnlyList<MapDisplayMode> DisplayModes { get; } =
         Enum.GetValues<MapDisplayMode>();
 
+    /// <summary>The available map projections.</summary>
+    public static IReadOnlyList<MapProjection> Projections { get; } =
+        Enum.GetValues<MapProjection>();
+
     /// <summary>Which level this is, with all three of its numbers.</summary>
     public LevelCatalogEntry Entry { get; }
 
@@ -147,6 +151,49 @@ public sealed partial class LevelPanelViewModel : ObservableObject
     /// <summary>What the map's cell centres show.</summary>
     [ObservableProperty]
     private MapDisplayMode mode = MapDisplayMode.Walls;
+
+    /// <summary>Whether the map is drawn top-down or isometrically.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIsometric))]
+    [NotifyPropertyChangedFor(nameof(CompassLabel))]
+    private MapProjection projection = MapProjection.TopDown;
+
+    /// <summary>The isometric view's quarter-turn rotation.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompassLabel))]
+    private MapViewRotation rotation = MapViewRotation.Deg0;
+
+    /// <summary>Whether the isometric rotation controls are meaningful.</summary>
+    public bool IsIsometric => Projection == MapProjection.Isometric;
+
+    /// <summary>A short compass legend for the map toolbar.</summary>
+    public string CompassLabel => Projection == MapProjection.Isometric
+        ? Rotation.CompassLabel()
+        : "N ↑ · E → · S ↓ · W ←";
+
+    /// <summary>Turns the isometric view one quarter turn counter-clockwise.</summary>
+    [RelayCommand]
+    private void RotateLeft()
+    {
+        if (!IsIsometric)
+        {
+            return;
+        }
+
+        Rotation = Rotation.RotateLeft();
+    }
+
+    /// <summary>Turns the isometric view one quarter turn clockwise.</summary>
+    [RelayCommand]
+    private void RotateRight()
+    {
+        if (!IsIsometric)
+        {
+            return;
+        }
+
+        Rotation = Rotation.RotateRight();
+    }
 
     /// <summary>Screen pixels per geometry pixel. Two, as the map view defaults.</summary>
     [ObservableProperty]

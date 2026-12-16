@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using UAFedit.Map;
 using UAFedit.ViewModels;
 using UAFedit.Views;
 using UAFcore;
@@ -144,6 +145,67 @@ public class ShellWindowTests
 
                     Assert.True(new FileInfo(path).Length > 10_000,
                                 $"the editor capture is only {new FileInfo(path).Length} bytes");
+                }
+            });
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Renders the isometric map through the real Skia headless path.
+    /// </summary>
+    /// <remarks>
+    /// Set <c>UAF_SCREENSHOT_DIR</c> to write a PNG for visual review. The test asserts a frame was
+    /// produced and makes sure the isometric renderer, including its polygon and text drawing,
+    /// completes without a binding or drawing exception.
+    /// </remarks>
+    [Fact]
+    public void The_editor_can_render_the_isometric_map_for_review()
+    {
+        string scratch = Path.Combine(Path.GetTempPath(), $"uaf-iso-shot-{Guid.NewGuid():N}");
+        DesignTemplate.CreateAt(scratch);
+
+        try
+        {
+            OnUiThread(window =>
+            {
+                var model = (MainWindowViewModel)window.DataContext!;
+                Assert.True(model.Open(scratch));
+                model.SelectedPane = EditorPane.Levels;
+                var panel = model.LevelsPane!.Panel!;
+                panel.Projection = MapProjection.Isometric;
+                panel.SelectedCell = new MapPoint(1, 1);
+                panel.SelectedSide = UAFcore.Facing.North;
+                window.Width = 1200;
+                window.Height = 800;
+                window.UpdateLayout();
+
+                var bitmap = window.CaptureRenderedFrame();
+                if (bitmap is null)
+                {
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                    bitmap = window.GetLastRenderedFrame();
+                }
+
+                Assert.NotNull(bitmap);
+
+                if (Environment.GetEnvironmentVariable("UAF_SCREENSHOT_DIR") is { Length: > 0 } dir)
+                {
+                    Directory.CreateDirectory(dir);
+                    string path = Path.Combine(dir, "editor-levels-isometric.png");
+                    using (var file = File.Create(path))
+                    {
+                        bitmap!.Save(file);
+                    }
+
+                    Assert.True(new FileInfo(path).Length > 10_000,
+                                $"the isometric capture is only {new FileInfo(path).Length} bytes");
                 }
             });
         }

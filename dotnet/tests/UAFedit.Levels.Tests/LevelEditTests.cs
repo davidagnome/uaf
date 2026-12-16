@@ -210,6 +210,36 @@ public class LevelEditTests : IDisposable
         Assert.Equal("trap", stored.Name);
     }
 
+    /// <summary>
+    /// Editing does not depend on which projection is showing: the same selected cell and side
+    /// paint the same level record and undo cleanly in isometric mode.
+    /// </summary>
+    [Fact]
+    public void Editing_in_isometric_mode_uses_the_same_selected_cell_and_side()
+    {
+        using var design = OpenTemplate();
+        var panel = Panel(design);
+
+        panel.Projection = MapProjection.Isometric;
+        panel.Rotation = MapViewRotation.Deg90;
+        panel.SelectedCell = new MapPoint(1, 1);
+        panel.SelectedSide = Facing.North;
+        panel.SelectedWallIndex = 5;
+
+        Assert.False(panel.IsDirty);
+        panel.PaintWallCommand.Execute(null);
+        Assert.True(panel.IsDirty);
+
+        int index = (1 * panel.Model!.Width) + 1;
+        Assert.Equal(5, panel.EditedLevel!.Cells[index].WallAt((int)Facing.North));
+        Assert.Equal(new MapPoint(1, 1), panel.SelectedCell);
+        Assert.Equal(Facing.North, panel.SelectedSide);
+
+        panel.UndoCommand.Execute(null);
+        Assert.False(panel.IsDirty);
+        Assert.Null(panel.EditedLevel);
+    }
+
     [Fact]
     public void The_levels_menu_reports_the_edited_level()
     {

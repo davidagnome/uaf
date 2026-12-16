@@ -90,6 +90,23 @@
 
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8"
                         Margin="0,4,0,6">
+              <TextBlock Text="View" VerticalAlignment="Center" />
+              <ComboBox ItemsSource="{x:Static levels:LevelPanelViewModel.Projections}"
+                        SelectedItem="{Binding Projection}" MinWidth="120"
+                        ToolTip.Tip="Top-down is the original orthogonal map; Isometric is an editable 2:1 schematic with vertical wall faces." />
+              <Button Content="Rotate left" Command="{Binding RotateLeftCommand}"
+                      IsEnabled="{Binding IsIsometric}" />
+              <Button Content="Rotate right" Command="{Binding RotateRightCommand}"
+                      IsEnabled="{Binding IsIsometric}" />
+              <Border BorderBrush="#40808080" BorderThickness="1" CornerRadius="3"
+                      Padding="6,2" Background="#10808080" VerticalAlignment="Center"
+                      ToolTip.Tip="Logical north/east/south/west directions on screen.">
+                <TextBlock Text="{Binding CompassLabel}" FontSize="11" />
+              </Border>
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8"
+                        Margin="0,0,0,6">
               <TextBlock Text="Show" VerticalAlignment="Center" />
               <ComboBox ItemsSource="{x:Static levels:LevelPanelViewModel.DisplayModes}"
                         SelectedItem="{Binding Mode}" MinWidth="140" />
@@ -146,6 +163,8 @@
               <map:LevelMapView Name="MapView"
                                 Model="{Binding EffectiveModel}"
                                 Mode="{Binding Mode}"
+                                Projection="{Binding Projection}"
+                                Rotation="{Binding Rotation}"
                                 Palette="{Binding Palette}"
                                 Geometry="{Binding Geometry}"
                                 Zoom="{Binding Zoom, Mode=TwoWay}"

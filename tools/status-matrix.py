@@ -187,9 +187,10 @@ def render() -> str:
     lines.append(f"- Generated dialog templates: **{generated}**, not wired into the project.")
     lines.append(f"- Wired tabs: {', '.join(f'`{t}`' for t in tabs)}.")
     lines.append("- Map editing: wall, blockage, zone, backdrop and step-event brushes, "
-                 "duplicate/delete level, wall-slot/blockage sync and per-level undo/redo. "
-                 "Open: overlay art preview, level reorder, cell contents, access overlay, "
-                 "shared undo history and dialog workflows (see PLAN.md).")
+                 "duplicate/delete level, wall-slot/blockage sync and per-level undo/redo; "
+                 "optional 2:1 isometric view with 90° rotation, wall faces, facing highlights "
+                 "and compass. Open: overlay art preview, level reorder, cell contents, access "
+                 "overlay, shared undo history and dialog workflows (see PLAN.md).")
     lines.append("")
     lines.append("## Media")
     lines.append("")

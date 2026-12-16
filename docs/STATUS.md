@@ -1,12 +1,12 @@
 # Status
 
-Audited 2026-12-15 against commit `67847c6` (2026-12-13) on macOS arm64. This file records measured state. [PLAN.md](PLAN.md) owns scope and acceptance criteria, [HISTORY.md](HISTORY.md) records the timeline, and [status-matrix.md](status-matrix.md) holds generated coverage.
+Audited 2026-12-15 against baseline `eb61c25` plus the isometric map view on macOS arm64. This file records measured state. [PLAN.md](PLAN.md) owns scope and acceptance criteria, [HISTORY.md](HISTORY.md) records the timeline, and [status-matrix.md](status-matrix.md) holds generated coverage.
 
 | Measurement | Value | Source |
 |---|---|---|
-| Tests | **5,759 passed, 0 failed** across 15 projects | `dotnet test dotnet/UAF.slnx -c Release` |
-| Source | 11 projects, ~115,000 C# lines | `find dotnet/src -name '*.cs'` excluding `bin`/`obj` |
-| Port commits | 474 since 2026-07-25; local `master` is 76 commits ahead of `origin/master` | `git log`, `git status -sb` |
+| Tests | **5,791 passed, 0 failed** across 15 projects | `dotnet test dotnet/UAF.slnx -c Release` |
+| Source | 11 projects, ~117,000 C# lines | `find dotnet/src -name '*.cs'` excluding `bin`/`obj` |
+| Port commits | 475 since 2026-07-25; baseline `eb61c25` is on `origin/master` | `git log`, `git status -sb` |
 | Corpus | 11 of 11 expected items present locally | `tools/corpus-report.py` |
 | Event types | 44 design types; 42 read and write; 2 have no serialized shape (`InnEvent`, `GPDLEvent`) | `tools/status-matrix.py` |
 | GPDL | 370 of 386 sub-opcodes implemented; 2 callable blocked, 14 unreachable | `tools/status-matrix.py` |
@@ -22,7 +22,7 @@ Audited 2026-12-15 against commit `67847c6` (2026-12-13) on macOS arm64. This fi
 | Player | Level walk, events, combat with spells and AI, town services, camp, party, inventory, save/load; character creation runs except initial spell selection | `UAFcore.Tests` |
 | Event execution | Corpus event sweep reports no event type in the shipped designs is inert; `PlayMovieEvent` skips cleanly without a video host | `EventTypeCoverageTests`, `EventMovieTests` |
 | Editor | Modern-template New, item/monster/spell/special-ability editors, event editor, level map tools, per-pane undo, playtest | `UAFedit.*.Tests`, `GameLauncherTests` |
-| Map editing | Walls, blockage, zones, backdrops, step events, wall-slot/blockage sync, duplicate/delete level, per-level undo | `LevelEditTests` |
+| Map editing | Walls, blockage, zones, backdrops, step events, wall-slot/blockage sync, duplicate/delete level, per-level undo; optional 2:1 isometric view with 90° rotation, wall faces, facing highlights and compass | `LevelEditTests`, `IsometricMap*Tests`, `LevelsViewTests` |
 | Importer | FRUA conversion end-to-end on `HEIRS`, `TUTORIAL`, `SL4-FATH`; oracle diff harness | `UAF.Import.Frua.Tests`, `FruaImportOracleDiffTests` |
 | Media | PNG, BMP/PCX/JPG/TGA via SDL3_image, WAV/MP3, MIDI; fullscreen, window persistence, vsync and HiDPI flag | `UAF.Media.Tests`, `SdlHeadlessTests`, `WindowStateTests` |
 | Packaging/docs | Tag release workflow, checksums, version stamping, third-party notices, crash log, MkDocs site | `.github/workflows/`, `docs/CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md` |
@@ -37,7 +37,7 @@ Audited 2026-12-15 against commit `67847c6` (2026-12-13) on macOS arm64. This fi
 - **PL-23** — save/load fixpoint passes on five designs; full corpus audit and lost-field review remain.
 - **PL-24 / MD-07 / QA-06** — performance baseline exists; CI budget gate and 4K measurement remain.
 - **ED-01** — no committed triage for the 131 generated dialog templates.
-- **ED-02** — overlay preview, cell contents, level reorder and access overlay remain. Map brushes and level duplicate/delete are done.
+- **ED-02** — overlay preview, cell contents, level reorder and access overlay remain. Map brushes, level duplicate/delete and the optional isometric map view are done.
 - **ED-03** — shared cross-pane undo history, dirty tracking and crash recovery remain; per-pane undo is done.
 - **ED-04** — shared art/sound/item/monster/spell/NPC/key/ability pickers remain.
 - **ED-05** — event editor is incomplete for subdialogs, global events, logic-block workflows and some fields.
@@ -71,7 +71,7 @@ Audited 2026-12-15 against commit `67847c6` (2026-12-13) on macOS arm64. This fi
 
 ## Verification limits
 
-- `reference/` is gitignored; tests return early when a corpus item is absent. Local runs had all 11 items, but hosted CI fetches only `dc-default`. The 76 local commits ahead of `origin/master` have not run in hosted CI.
+- `reference/` is gitignored; tests return early when a corpus item is absent. Local runs had all 11 items, but hosted CI fetches only `dc-default`. Hosted CI has not run since the isometric map view was added.
 - Visual review uses local `dev-screenshots/`; there is no committed reference-frame oracle or CI visual gate yet.
 - The local test run is macOS arm64 only; Windows and Linux are not locally verified.
 - `out/release` artifacts predate current HEAD, and no signed/notarized release exists yet.

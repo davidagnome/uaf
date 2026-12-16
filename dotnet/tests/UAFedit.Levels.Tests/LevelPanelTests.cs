@@ -262,6 +262,80 @@ public class LevelPanelTests
         Assert.False(panel.HasOverrides);
     }
 
+    /// <summary>
+    /// Projection and rotation are view settings: they never dirty a level and rotation is only
+    /// meaningful in isometric mode.
+    /// </summary>
+    [Fact]
+    public void Projection_and_rotation_are_view_state_not_level_edits()
+    {
+        if (Corpus.Open(Corpus.SomethingWild) is not { } design)
+        {
+            return;
+        }
+
+        using var _ = design;
+        var levels = new LevelsViewModel(design, readFiles: false);
+        var panel = levels.Panel!;
+
+        panel.SelectedCell = new MapPoint(1, 1);
+        panel.SelectedSide = Facing.West;
+        Assert.False(panel.IsDirty);
+        Assert.Equal(MapProjection.TopDown, panel.Projection);
+        Assert.False(panel.IsIsometric);
+
+        panel.Projection = MapProjection.Isometric;
+        Assert.True(panel.IsIsometric);
+        Assert.False(panel.IsDirty);
+        Assert.Null(panel.EditedLevel);
+        Assert.Contains("N ↗", panel.CompassLabel);
+        Assert.Equal(new MapPoint(1, 1), panel.SelectedCell);
+        Assert.Equal(Facing.West, panel.SelectedSide);
+
+        panel.RotateRightCommand.Execute(null);
+        Assert.Equal(MapViewRotation.Deg90, panel.Rotation);
+        Assert.Contains("90°", panel.CompassLabel);
+
+        panel.RotateLeftCommand.Execute(null);
+        Assert.Equal(MapViewRotation.Deg0, panel.Rotation);
+
+        panel.Projection = MapProjection.TopDown;
+        var rotation = panel.Rotation;
+        panel.RotateRightCommand.Execute(null);
+        Assert.Equal(rotation, panel.Rotation);
+        Assert.Contains("N ↑", panel.CompassLabel);
+        Assert.False(panel.IsDirty);
+    }
+
+    /// <summary>The chosen projection and rotation follow the session across level switches.</summary>
+    [Fact]
+    public void Projection_and_rotation_persist_across_level_switches()
+    {
+        if (Corpus.Open(Corpus.Case) is not { } design)
+        {
+            return;
+        }
+
+        using var _ = design;
+        var levels = new LevelsViewModel(design, readFiles: false);
+
+        var first = levels.Panel!;
+        first.Projection = MapProjection.Isometric;
+        first.Rotation = MapViewRotation.Deg270;
+
+        levels.SelectByNumber(18);
+        var second = levels.Panel!;
+        Assert.NotSame(first, second);
+        Assert.Equal(MapProjection.Isometric, second.Projection);
+        Assert.Equal(MapViewRotation.Deg270, second.Rotation);
+        Assert.False(second.IsDirty);
+
+        levels.SelectByNumber(first.Entry.Number);
+        Assert.Same(first, levels.Panel);
+        Assert.Equal(MapProjection.Isometric, first.Projection);
+        Assert.Equal(MapViewRotation.Deg270, first.Rotation);
+    }
+
     /// <summary>Moving through the list builds a new panel, and reading it twice does not.</summary>
     [Fact]
     public void The_panel_follows_the_selection_and_is_cached()

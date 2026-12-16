@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -10,16 +11,22 @@ using SurfaceRect = UAF.Media.SurfaceRect;
 namespace UAFedit.Map;
 
 /// <summary>
-/// The editor's 2-D level map: a scrollable, zoomable grid of cells with their walls, doors and
-/// blockages.
+/// The editor's level map: a scrollable, zoomable grid of cells with their walls, doors and
+/// blockages, shown either top-down or as a flat isometric schematic.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The Avalonia replacement for <c>CDlgPartialMapPicture</c> hosted in <c>CUAFWinEdView</c>
 /// (<c>UAFWinEd/DlgPicture.cpp</c>, <c>UAFWinEd/UAFWinEdView.cpp</c>). Deliberately thin: what to
-/// draw and where comes from <see cref="LevelMapPainter"/> and <see cref="LevelMapLayout"/>, both
-/// of which are ordinary classes a test can drive without a window. This file owns the parts that
-/// genuinely need one — brushes, pointer and key handling, and the redraw.
+/// draw and where comes from the map layout and painter classes, which are ordinary classes a test
+/// can drive without a window. This file owns the parts that genuinely need one — brushes, pointer
+/// and key handling, and the redraw.
+/// </para>
+/// <para>
+/// The top-down path is the original orthogonal map and is kept unchanged. The isometric path is a
+/// view-only projection over the same cells: it can be rotated in quarter turns, shows all four
+/// logical wall faces, and edits through the same <see cref="SelectedCell"/> and
+/// <see cref="SelectedSide"/> state.
 /// </para>
 /// <para>
 /// <b>It scrolls itself rather than sitting in a <c>ScrollViewer</c>.</b> The map is a torus and has
@@ -37,18 +44,20 @@ namespace UAFedit.Map;
 public class LevelMapView : Control
 {
     private readonly Dictionary<int, ImmutableSolidColorBrush> brushes = [];
+    private readonly Dictionary<uint, ImmutableSolidColorBrush> colorBrushes = [];
 
     private bool panning;
     private Point panOrigin;
     private double panScrollX;
     private double panScrollY;
+    private MapHit? hoverHit;
 
     static LevelMapView()
     {
         AffectsRender<LevelMapView>(
             ModelProperty, ModeProperty, PaletteProperty, GeometryProperty,
             ZoomProperty, ScrollXProperty, ScrollYProperty, TileProperty,
-            SelectedCellProperty, SelectedSideProperty);
+            SelectedCellProperty, SelectedSideProperty, ProjectionProperty, RotationProperty);
     }
 
     public LevelMapView()
@@ -69,6 +78,30 @@ public class LevelMapView : Control
     {
         get => GetValue(ModelProperty);
         set => SetValue(ModelProperty, value);
+    }
+
+    /// <summary>Whether the map is drawn top-down or isometrically.</summary>
+    public static readonly StyledProperty<MapProjection> ProjectionProperty =
+        AvaloniaProperty.Register<LevelMapView, MapProjection>(
+            nameof(Projection), MapProjection.TopDown);
+
+    /// <inheritdoc cref="ProjectionProperty"/>
+    public MapProjection Projection
+    {
+        get => GetValue(ProjectionProperty);
+        set => SetValue(ProjectionProperty, value);
+    }
+
+    /// <summary>The isometric view's rotation in 90-degree steps.</summary>
+    public static readonly StyledProperty<MapViewRotation> RotationProperty =
+        AvaloniaProperty.Register<LevelMapView, MapViewRotation>(
+            nameof(Rotation), MapViewRotation.Deg0);
+
+    /// <inheritdoc cref="RotationProperty"/>
+    public MapViewRotation Rotation
+    {
+        get => GetValue(RotationProperty);
+        set => SetValue(RotationProperty, value);
     }
 
     /// <summary>What the centre of each cell shows.</summary>
@@ -218,15 +251,103 @@ public class LevelMapView : Control
             }
             : new LevelMapLayout(0, 0, Geometry) { Zoom = Zoom, Tile = Tile };
 
-    /// <summary>The painter the view is currently drawing through.</summary>
+    /// <summary>The painter the top-down view is currently drawing through.</summary>
     public LevelMapPainter Painter => new(Geometry, Palette) { Mode = Mode };
+
+    /// <summary>The viewport for the isometric view.</summary>
+    public IsometricMapLayout IsometricLayout =>
+        new(Model, Geometry)
+        {
+            Rotation = Rotation,
+            Zoom = Zoom,
+            ScrollX = ScrollX,
+            ScrollY = ScrollY,
+            Tile = Tile,
+        };
+
+    /// <summary>The painter the isometric view is currently drawing through.</summary>
+    public IsometricMapPainter IsometricPainter =>
+        new(Geometry, Palette) { Mode = Mode, Rotation = Rotation };
+
+    /// <summary>The hovered cell/side in isometric mode, or null.</summary>
+    public MapHit? HoverHit => hoverHit;
 
     /// <summary>Scrolls so a square is visible, moving as little as possible.</summary>
     public void ScrollToShow(int x, int y)
     {
-        var moved = Layout.ScrollToShow(x, y, Bounds.Width, Bounds.Height);
-        ScrollX = moved.ScrollX;
-        ScrollY = moved.ScrollY;
+        if (Projection == MapProjection.Isometric)
+        {
+            var moved = IsometricLayout.ScrollToShow(x, y, Bounds.Width, Bounds.Height);
+            ScrollX = moved.ScrollX;
+            ScrollY = moved.ScrollY;
+            return;
+        }
+
+        var topDown = Layout.ScrollToShow(x, y, Bounds.Width, Bounds.Height);
+        ScrollX = topDown.ScrollX;
+        ScrollY = topDown.ScrollY;
+    }
+
+    /// <summary>Centres the viewport on a cell without changing the selection.</summary>
+    private void CenterOn(MapPoint point)
+    {
+        if (Projection == MapProjection.Isometric)
+        {
+            var moved = IsometricLayout.CenterOn(point.X, point.Y, Bounds.Width, Bounds.Height);
+            ScrollX = moved.ScrollX;
+            ScrollY = moved.ScrollY;
+            return;
+        }
+
+        var layout = Layout;
+        if (layout.Width <= 0 || layout.Height <= 0 || Bounds.Width <= 0 || Bounds.Height <= 0)
+        {
+            return;
+        }
+
+        double sx = point.X + 0.5 - (Bounds.Width / (2.0 * layout.CellWidth));
+        double sy = point.Y + 0.5 - (Bounds.Height / (2.0 * layout.CellHeight));
+        var (x, y) = layout.ClampScroll(sx, sy, Bounds.Width, Bounds.Height);
+        ScrollX = x;
+        ScrollY = y;
+    }
+
+    /// <summary>Clears hover state and redraws when projection or rotation changes.</summary>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == ModelProperty)
+        {
+            hoverHit = null;
+            InvalidateVisual();
+            return;
+        }
+
+        if (change.Property != ProjectionProperty && change.Property != RotationProperty)
+        {
+            return;
+        }
+
+        hoverHit = null;
+        if (change.Property == ProjectionProperty)
+        {
+            if (SelectedCell is { } selected)
+            {
+                CenterOn(selected);
+            }
+            else
+            {
+                ScrollX = 0;
+                ScrollY = 0;
+            }
+        }
+        else if (Projection == MapProjection.Isometric && SelectedCell is { } selected)
+        {
+            CenterOn(selected);
+        }
+
+        InvalidateVisual();
     }
 
     /// <summary>
@@ -239,6 +360,18 @@ public class LevelMapView : Control
     /// </remarks>
     protected override Size MeasureOverride(Size availableSize)
     {
+        if (Projection == MapProjection.Isometric)
+        {
+            var isometric = IsometricLayout;
+            double isometricWidth = double.IsInfinity(availableSize.Width)
+                ? isometric.ContentWidth
+                : availableSize.Width;
+            double isometricHeight = double.IsInfinity(availableSize.Height)
+                ? isometric.ContentHeight
+                : availableSize.Height;
+            return new Size(isometricWidth, isometricHeight);
+        }
+
         var layout = Layout;
 
         double width = double.IsInfinity(availableSize.Width)
@@ -267,6 +400,12 @@ public class LevelMapView : Control
             return;
         }
 
+        if (Projection == MapProjection.Isometric)
+        {
+            RenderIsometric(context, bounds, model);
+            return;
+        }
+
         var layout = Layout;
         var painter = Painter;
         double zoom = layout.Zoom;
@@ -287,6 +426,245 @@ public class LevelMapView : Control
         }
 
         DrawSelection(context, layout, painter);
+    }
+
+    /// <summary>Draws the isometric projection: floors, depth-sorted walls, overlays and compass.</summary>
+    private void RenderIsometric(DrawingContext context, Rect bounds, LevelMapModel model)
+    {
+        var layout = IsometricLayout;
+        var painter = IsometricPainter;
+        var visible = layout.Visible(bounds.Width, bounds.Height).ToList();
+        if (visible.Count == 0)
+        {
+            return;
+        }
+
+        var gridPen = new Pen(Brush(Color.FromArgb(55, 220, 220, 220)), 1);
+        var floorGeometry = new List<(IsoPolygon Mark, Point[] Points)>();
+        foreach (var item in visible)
+        {
+            var cell = model.At(item.X, item.Y);
+            foreach (var mark in painter.FloorMarks(cell, item.Column, item.Row))
+            {
+                floorGeometry.Add((mark, ToScreenPoints(layout, mark.Points)));
+            }
+        }
+
+        foreach (var (mark, points) in floorGeometry)
+        {
+            context.DrawGeometry(Brush(mark.Color),
+                                 mark.Kind == IsoMarkKind.Floor ? gridPen : null,
+                                 PolygonGeometry(points));
+        }
+
+        var wallMarks = new List<(IsoPolygon Mark, double DepthY, double DepthX, int Order)>();
+        int order = 0;
+        foreach (var item in visible)
+        {
+            var cell = model.At(item.X, item.Y);
+            foreach (var mark in painter.WallMarks(cell, item.Column, item.Row, model.WallSets))
+            {
+                var depth = layout.Depth(item.Column, item.Row, mark.Side);
+                wallMarks.Add((mark, depth.Y, depth.X, order++));
+            }
+        }
+
+        wallMarks.Sort((a, b) =>
+        {
+            int result = a.DepthY.CompareTo(b.DepthY);
+            if (result != 0)
+            {
+                return result;
+            }
+
+            result = a.DepthX.CompareTo(b.DepthX);
+            if (result != 0)
+            {
+                return result;
+            }
+
+            result = KindOrder(a.Mark.Kind).CompareTo(KindOrder(b.Mark.Kind));
+            return result != 0 ? result : a.Order.CompareTo(b.Order);
+        });
+
+        var wallPen = new Pen(Brush(Color.FromArgb(200, 235, 235, 235)),
+                              Math.Max(1.0, layout.Zoom / 4.0));
+        foreach (var item in wallMarks)
+        {
+            var points = ToScreenPoints(layout, item.Mark.Points);
+            context.DrawGeometry(
+                Brush(item.Mark.Color),
+                item.Mark.Kind == IsoMarkKind.Wall ? wallPen : null,
+                PolygonGeometry(points));
+        }
+
+        if (hoverHit is { } hover)
+        {
+            DrawFacingOverlay(context, layout, model, visible, hover, selected: false);
+        }
+
+        if (SelectedCell is { } selected)
+        {
+            DrawFacingOverlay(
+                context, layout, model, visible,
+                new MapHit(selected.X, selected.Y, SelectedSide, 0, 0),
+                selected: true);
+        }
+    }
+
+    private static int KindOrder(IsoMarkKind kind) =>
+        kind == IsoMarkKind.Wall ? 0 : 1;
+
+    /// <summary>
+    /// Outlines a cell and highlights one logical wall facing, with labels on the selected cell.
+    /// </summary>
+    /// <remarks>
+    /// Drawn after all walls so the selected cell remains inspectable even when neighbouring wall
+    /// faces overlap it. On a tiled small level every visible copy of the cell gets the overlay.
+    /// </remarks>
+    private void DrawFacingOverlay(DrawingContext context, IsometricMapLayout layout,
+                                   LevelMapModel model,
+                                   IReadOnlyList<IsometricVisibleCell> visible,
+                                   MapHit hit, bool selected)
+    {
+        var projection = layout.Projection;
+        double zoom = layout.Zoom;
+        var markerBrush = Brush(Color.FromArgb(selected ? (byte)255 : (byte)145, 255, 255, 255));
+        var highlightBrush = Brush(Color.FromArgb(selected ? (byte)35 : (byte)20, 255, 255, 255));
+        double thickness = selected ? Math.Max(2.0, zoom * 0.7) : Math.Max(1.0, zoom * 0.4);
+        var outlinePen = new Pen(markerBrush, thickness);
+        var facePen = new Pen(markerBrush, Math.Max(1.0, thickness * 0.6));
+
+        foreach (var item in visible)
+        {
+            if (item.X != hit.X || item.Y != hit.Y)
+            {
+                continue;
+            }
+
+            var diamond = ToScreenPoints(
+                layout, projection.Diamond(item.Column, item.Row, layout.Rotation));
+            context.DrawGeometry(null, outlinePen, PolygonGeometry(diamond));
+
+            var cell = model.At(item.X, item.Y);
+            if (cell.Side(hit.Side).WallIndex > MapPalette.NoWall)
+            {
+                var panels = projection.WallPanels(
+                    item.Column, item.Row, hit.Side, layout.Rotation,
+                    cell.HasDoorGap(hit.Side, model.WallSets));
+                foreach (var panel in panels)
+                {
+                    context.DrawGeometry(highlightBrush, facePen,
+                                         PolygonGeometry(ToScreenPoints(layout, panel)));
+                }
+            }
+
+            var edge = projection.Edge(item.Column, item.Row, hit.Side, layout.Rotation);
+            var edgeStart = layout.Screen(edge.Start);
+            var edgeEnd = layout.Screen(edge.End);
+            var start = new Point(edgeStart.X, edgeStart.Y);
+            var end = new Point(edgeEnd.X, edgeEnd.Y);
+            context.DrawLine(new Pen(markerBrush, thickness), start, end);
+
+            var centerVertex = layout.CellCenterScreen(item.Column, item.Row);
+            var center = new Point(centerVertex.X, centerVertex.Y);
+            var mid = new Point((start.X + end.X) / 2.0, (start.Y + end.Y) / 2.0);
+            double dx = mid.X - center.X;
+            double dy = mid.Y - center.Y;
+            double length = Math.Sqrt((dx * dx) + (dy * dy));
+            if (length > 0)
+            {
+                dx /= length;
+                dy /= length;
+            }
+
+            double arrow = selected ? Math.Max(6.0, zoom * 2.6) : Math.Max(5.0, zoom * 2.0);
+            var baseCenter = new Point(mid.X - (dx * arrow), mid.Y - (dy * arrow));
+            double half = arrow * 0.55;
+            var left = new Point(baseCenter.X - (dy * half), baseCenter.Y + (dx * half));
+            var right = new Point(baseCenter.X + (dy * half), baseCenter.Y - (dx * half));
+            context.DrawGeometry(markerBrush, null, PolygonGeometry([mid, left, right]));
+
+            if (!selected)
+            {
+                continue;
+            }
+
+            double fontSize = Math.Clamp(10.0 + zoom, 10.0, 18.0);
+            foreach (var facing in LevelMapPainter.DrawOrder)
+            {
+                var sideEdge = projection.Edge(item.Column, item.Row, facing, layout.Rotation);
+                var sideStart = layout.Screen(sideEdge.Start);
+                var sideEnd = layout.Screen(sideEdge.End);
+                var sideMid = new Point((sideStart.X + sideEnd.X) / 2.0,
+                                        (sideStart.Y + sideEnd.Y) / 2.0);
+                double sx = sideMid.X - center.X;
+                double sy = sideMid.Y - center.Y;
+                double sideLength = Math.Sqrt((sx * sx) + (sy * sy));
+                if (sideLength > 0)
+                {
+                    sx /= sideLength;
+                    sy /= sideLength;
+                }
+
+                double offset = Math.Max(7.0, zoom * 2.6);
+                var labelCenter = new Point(sideMid.X + (sx * offset),
+                                            sideMid.Y + (sy * offset));
+                DrawLabel(context, LabelOf(facing), labelCenter, fontSize, markerBrush);
+            }
+        }
+    }
+
+    private static string LabelOf(Facing facing) => ((int)facing & 3) switch
+    {
+        0 => "N",
+        1 => "E",
+        2 => "S",
+        _ => "W",
+    };
+
+    private static void DrawLabel(DrawingContext context, string text, Point center,
+                                  double fontSize, IBrush brush)
+    {
+        var shadow = new ImmutableSolidColorBrush(Color.FromArgb(190, 0, 0, 0));
+        var shadowText = new FormattedText(
+            text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            Typeface.Default, fontSize, shadow);
+        var formatted = new FormattedText(
+            text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            Typeface.Default, fontSize, brush);
+
+        var topLeft = new Point(center.X - (formatted.Width / 2.0),
+                                center.Y - (formatted.Height / 2.0));
+        context.DrawText(shadowText, new Point(topLeft.X + 1.2, topLeft.Y + 1.2));
+        context.DrawText(formatted, topLeft);
+    }
+
+    private static Point[] ToScreenPoints(IsometricMapLayout layout,
+                                          IEnumerable<MapVertex> points) =>
+        [.. points.Select(point =>
+        {
+            var screen = layout.Screen(point);
+            return new Point(screen.X, screen.Y);
+        })];
+
+    private static StreamGeometry PolygonGeometry(IReadOnlyList<Point> points)
+    {
+        var geometry = new StreamGeometry();
+        if (points.Count == 0)
+        {
+            return geometry;
+        }
+
+        using var stream = geometry.Open();
+        stream.BeginFigure(points[0], isFilled: true);
+        for (int i = 1; i < points.Count; i++)
+        {
+            stream.LineTo(points[i]);
+        }
+
+        stream.EndFigure(isClosed: true);
+        return geometry;
     }
 
     /// <summary>
@@ -377,6 +755,20 @@ public class LevelMapView : Control
         return brush;
     }
 
+    private ImmutableSolidColorBrush Brush(Color color)
+    {
+        uint key = ((uint)color.A << 24) | ((uint)color.R << 16) |
+                   ((uint)color.G << 8) | color.B;
+        if (colorBrushes.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        var brush = new ImmutableSolidColorBrush(color);
+        colorBrushes[key] = brush;
+        return brush;
+    }
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -407,7 +799,18 @@ public class LevelMapView : Control
         }
 
         Focus();
-        Select(Layout.HitTest(position.X, position.Y));
+        if (Projection == MapProjection.Isometric)
+        {
+            if (IsometricLayout.HitTest(position.X, position.Y) is { } isometricHit)
+            {
+                Select(isometricHit);
+            }
+        }
+        else
+        {
+            Select(Layout.HitTest(position.X, position.Y));
+        }
+
         e.Handled = true;
     }
 
@@ -426,21 +829,49 @@ public class LevelMapView : Control
     {
         base.OnPointerMoved(e);
 
+        var position = e.GetPosition(this);
+
         if (!panning)
         {
+            if (Projection == MapProjection.Isometric && Model is not null)
+            {
+                var hit = IsometricLayout.HitTest(position.X, position.Y);
+                if (!Nullable.Equals(hit, hoverHit))
+                {
+                    hoverHit = hit;
+                    InvalidateVisual();
+                }
+            }
+            else if (hoverHit is not null)
+            {
+                hoverHit = null;
+                InvalidateVisual();
+            }
+
             return;
         }
 
-        var layout = Layout;
-        var position = e.GetPosition(this);
+        if (Projection == MapProjection.Isometric)
+        {
+            var layout = IsometricLayout;
+            var (x, y) = layout.ClampScroll(
+                panScrollX - ((position.X - panOrigin.X) / layout.Zoom),
+                panScrollY - ((position.Y - panOrigin.Y) / layout.Zoom),
+                Bounds.Width, Bounds.Height);
+            ScrollX = x;
+            ScrollY = y;
+        }
+        else
+        {
+            var layout = Layout;
+            var (x, y) = layout.ClampScroll(
+                panScrollX - ((position.X - panOrigin.X) / layout.CellWidth),
+                panScrollY - ((position.Y - panOrigin.Y) / layout.CellHeight),
+                Bounds.Width, Bounds.Height);
+            ScrollX = x;
+            ScrollY = y;
+        }
 
-        var (x, y) = layout.ClampScroll(
-            panScrollX - ((position.X - panOrigin.X) / layout.CellWidth),
-            panScrollY - ((position.Y - panOrigin.Y) / layout.CellHeight),
-            Bounds.Width, Bounds.Height);
-
-        ScrollX = x;
-        ScrollY = y;
         e.Handled = true;
     }
 
@@ -456,6 +887,17 @@ public class LevelMapView : Control
         }
     }
 
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+
+        if (hoverHit is not null)
+        {
+            hoverHit = null;
+            InvalidateVisual();
+        }
+    }
+
     /// <summary>
     /// Wheel scrolls, control-wheel zooms about the pointer.
     /// </summary>
@@ -468,6 +910,35 @@ public class LevelMapView : Control
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
+
+        if (Projection == MapProjection.Isometric)
+        {
+            var isoLayout = IsometricLayout;
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Control) ||
+                e.KeyModifiers.HasFlag(KeyModifiers.Meta))
+            {
+                var position = e.GetPosition(this);
+                var zoomed = isoLayout.ZoomAt(
+                    Zoom * Math.Pow(1.2, e.Delta.Y),
+                    position.X, position.Y, Bounds.Width, Bounds.Height);
+                Zoom = zoomed.Zoom;
+                ScrollX = zoomed.ScrollX;
+                ScrollY = zoomed.ScrollY;
+            }
+            else
+            {
+                double step = isoLayout.PanStep;
+                var (x, y) = isoLayout.ClampScroll(
+                    isoLayout.ScrollX - (e.Delta.X * step),
+                    isoLayout.ScrollY - (e.Delta.Y * step),
+                    Bounds.Width, Bounds.Height);
+                ScrollX = x;
+                ScrollY = y;
+            }
+
+            e.Handled = true;
+            return;
+        }
 
         var layout = Layout;
 
@@ -542,25 +1013,66 @@ public class LevelMapView : Control
 
             case Key.PageUp or Key.PageDown:
                 {
-                    double delta = e.Key == Key.PageUp ? -LevelMapLayout.PageSize
-                                                       : LevelMapLayout.PageSize;
-                    var (x, y) = layout.ClampScroll(layout.ScrollX, layout.ScrollY + delta,
-                                                    Bounds.Width, Bounds.Height);
-                    ScrollX = x;
-                    ScrollY = y;
+                    if (Projection == MapProjection.Isometric)
+                    {
+                        var isometric = IsometricLayout;
+                        double step = (e.Key == Key.PageUp ? -1 : 1)
+                                      * IsometricMapLayout.PageSize * isometric.PanStep;
+                        var (x, y) = isometric.ClampScroll(
+                            isometric.ScrollX, isometric.ScrollY + step,
+                            Bounds.Width, Bounds.Height);
+                        ScrollX = x;
+                        ScrollY = y;
+                    }
+                    else
+                    {
+                        double delta = e.Key == Key.PageUp ? -LevelMapLayout.PageSize
+                                                           : LevelMapLayout.PageSize;
+                        var (x, y) = layout.ClampScroll(layout.ScrollX, layout.ScrollY + delta,
+                                                        Bounds.Width, Bounds.Height);
+                        ScrollX = x;
+                        ScrollY = y;
+                    }
+
                     e.Handled = true;
                     break;
                 }
 
             case Key.OemPlus or Key.Add:
-                Zoom *= 1.25;
+                if (Projection == MapProjection.Isometric)
+                {
+                    ApplyIsometricZoom(Zoom * 1.25);
+                }
+                else
+                {
+                    Zoom *= 1.25;
+                }
+
                 e.Handled = true;
                 break;
 
             case Key.OemMinus or Key.Subtract:
-                Zoom /= 1.25;
+                if (Projection == MapProjection.Isometric)
+                {
+                    ApplyIsometricZoom(Zoom / 1.25);
+                }
+                else
+                {
+                    Zoom /= 1.25;
+                }
+
                 e.Handled = true;
                 break;
         }
+    }
+
+    private void ApplyIsometricZoom(double requestedZoom)
+    {
+        var zoomed = IsometricLayout.ZoomAt(
+            requestedZoom, Bounds.Width / 2.0, Bounds.Height / 2.0,
+            Bounds.Width, Bounds.Height);
+        Zoom = zoomed.Zoom;
+        ScrollX = zoomed.ScrollX;
+        ScrollY = zoomed.ScrollY;
     }
 }

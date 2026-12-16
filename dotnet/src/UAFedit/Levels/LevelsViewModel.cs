@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UAF.Serialization;
 using UAFcore;
+using UAFedit.Map;
 
 namespace UAFedit.Levels;
 
@@ -74,6 +75,8 @@ public sealed partial class LevelsViewModel : ObservableObject
 
     private LevelPanelViewModel? panel;
     private readonly Dictionary<int, LevelPanelViewModel> panels = [];
+    private MapProjection sessionProjection = MapProjection.TopDown;
+    private MapViewRotation sessionRotation = MapViewRotation.Deg0;
 
     /// <summary>
     /// The open level, built on demand and kept per file position.
@@ -82,6 +85,10 @@ public sealed partial class LevelsViewModel : ObservableObject
     /// <b>Edits survive switching away and back.</b> Each panel owns its own undo stack and level
     /// snapshot; discarding it on selection change would throw away the author's work. The
     /// dictionary is keyed by file position, which is the identity the save path uses.
+    /// <para>
+    /// Projection and rotation are session-wide view preferences: opening or returning to a level
+    /// carries the last chosen projection/rotation instead of resetting each panel to top-down.
+    /// </para>
     /// </remarks>
     public LevelPanelViewModel? Panel
     {
@@ -94,9 +101,18 @@ public sealed partial class LevelsViewModel : ObservableObject
 
             if (!panels.TryGetValue(entry.Position, out panel))
             {
-                panel = new LevelPanelViewModel(design, entry);
+                panel = new LevelPanelViewModel(design, entry)
+                {
+                    Projection = sessionProjection,
+                    Rotation = sessionRotation,
+                };
                 panel.PropertyChanged += OnPanelChanged;
                 panels[entry.Position] = panel;
+            }
+            else
+            {
+                panel.Projection = sessionProjection;
+                panel.Rotation = sessionRotation;
             }
 
             return panel;
@@ -129,6 +145,14 @@ public sealed partial class LevelsViewModel : ObservableObject
                            or nameof(LevelPanelViewModel.EditedLevel))
         {
             OnPropertyChanged(nameof(HasUnsavedLevels));
+        }
+        else if (e.PropertyName == nameof(LevelPanelViewModel.Projection) && sender is LevelPanelViewModel open)
+        {
+            sessionProjection = open.Projection;
+        }
+        else if (e.PropertyName == nameof(LevelPanelViewModel.Rotation) && sender is LevelPanelViewModel rotated)
+        {
+            sessionRotation = rotated.Rotation;
         }
     }
 

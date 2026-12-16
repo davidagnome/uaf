@@ -27,11 +27,12 @@ The editor is rendered through Avalonia's headless Skia backend:
 ```bash
 UAF_SCREENSHOT_DIR="$PWD/dev-screenshots" \
   dotnet test dotnet/tests/UAFedit.Tests/UAFedit.Tests.csproj -c Release \
-  --filter 'FullyQualifiedName~The_editor_can_be_captured_for_vision_review'
+  --filter 'FullyQualifiedName~The_editor_can_be_captured_for_vision_review|FullyQualifiedName~The_editor_can_render_the_isometric_map_for_review'
 ```
 
-Writes `dev-screenshots/editor-levels.png` at 1200×800. The test also renders without the env var,
-so a binding or layout failure is caught on a normal run; the file is only the review artefact.
+Writes `dev-screenshots/editor-levels.png` and `dev-screenshots/editor-levels-isometric.png` at
+1200×800. The tests also render without the env var, so a binding, layout or isometric drawing
+failure is caught on a normal run; the files are only review artefacts.
 
 ## First pass (2026-11-23)
 
