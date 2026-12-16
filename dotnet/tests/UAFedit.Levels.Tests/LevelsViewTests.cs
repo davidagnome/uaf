@@ -199,6 +199,18 @@ public class LevelsViewTests
 
                 Assert.Equal(MapProjection.Isometric, map.Projection);
                 Assert.Equal(MapViewRotation.Deg90, map.Rotation);
+                Assert.Equal(MapRenderStyle.Wireframe, map.RenderStyle);
+                Assert.Same(panel.ArtCache, map.ArtCache);
+
+                panel.RenderStyle = MapRenderStyle.Artwork;
+                window.UpdateLayout();
+                Assert.Equal(MapRenderStyle.Artwork, map.RenderStyle);
+
+                // Tall artwork walls can occlude neighbouring floor centres; the pointer test below
+                // targets a floor centre, so return to the low-wall schematic for that assertion.
+                panel.RenderStyle = MapRenderStyle.Wireframe;
+                window.UpdateLayout();
+                Assert.Equal(MapRenderStyle.Wireframe, map.RenderStyle);
 
                 panel.RotateRightCommand.Execute(null);
                 Assert.Equal(MapViewRotation.Deg180, map.Rotation);

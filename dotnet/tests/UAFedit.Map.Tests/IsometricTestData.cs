@@ -23,7 +23,8 @@ internal static class IsometricTestData
             ]);
 
     public static LevelFile Level(byte width, byte height,
-                                  Func<int, int, AreaMapCell>? cell = null)
+                                  Func<int, int, AreaMapCell>? cell = null,
+                                  IReadOnlyList<WallSetSlot>? wallSets = null)
     {
         cell ??= (_, _) => Cell();
         var cells = new List<AreaMapCell>(width * height);
@@ -39,12 +40,13 @@ internal static class IsometricTestData
             new DesignVersion(5.29), width, height, cells, Level: 1,
             EventCount: 0, Events: [], Entries: [],
             Zones: new ZoneData([], string.Empty), Attributes: [], StepEvents: [],
-            WallSets: [], BackgroundSets: [], BlockageKeys: []);
+            WallSets: wallSets ?? [], BackgroundSets: [], BlockageKeys: []);
     }
 
     public static LevelMapModel Model(int width = 4, int height = 3,
-                                      Func<int, int, AreaMapCell>? cell = null) =>
-        new(Level((byte)width, (byte)height, cell));
+                                      Func<int, int, AreaMapCell>? cell = null,
+                                      IReadOnlyList<WallSetSlot>? wallSets = null) =>
+        new(Level((byte)width, (byte)height, cell, wallSets));
 
     public static LevelMapCell MapCell(
         int x = 0, int y = 0,

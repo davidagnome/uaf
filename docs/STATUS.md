@@ -1,11 +1,11 @@
 # Status
 
-Audited 2026-12-15 against baseline `eb61c25` plus the isometric map view on macOS arm64. This file records measured state. [PLAN.md](PLAN.md) owns scope and acceptance criteria, [HISTORY.md](HISTORY.md) records the timeline, and [status-matrix.md](status-matrix.md) holds generated coverage.
+Audited 2026-12-15 against baseline `eb61c25` plus the isometric map/artwork view on macOS arm64. This file records measured state. [PLAN.md](PLAN.md) owns scope and acceptance criteria, [HISTORY.md](HISTORY.md) records the timeline, and [status-matrix.md](status-matrix.md) holds generated coverage.
 
 | Measurement | Value | Source |
 |---|---|---|
-| Tests | **5,791 passed, 0 failed** across 15 projects | `dotnet test dotnet/UAF.slnx -c Release` |
-| Source | 11 projects, ~117,000 C# lines | `find dotnet/src -name '*.cs'` excluding `bin`/`obj` |
+| Tests | **5,805 passed, 0 failed** across 15 projects | `dotnet test dotnet/UAF.slnx -c Release` |
+| Source | 11 projects, ~117,500 C# lines | `find dotnet/src -name '*.cs'` excluding `bin`/`obj` |
 | Port commits | 475 since 2026-07-25; baseline `eb61c25` is on `origin/master` | `git log`, `git status -sb` |
 | Corpus | 11 of 11 expected items present locally | `tools/corpus-report.py` |
 | Event types | 44 design types; 42 read and write; 2 have no serialized shape (`InnEvent`, `GPDLEvent`) | `tools/status-matrix.py` |
@@ -22,7 +22,7 @@ Audited 2026-12-15 against baseline `eb61c25` plus the isometric map view on mac
 | Player | Level walk, events, combat with spells and AI, town services, camp, party, inventory, save/load; character creation runs except initial spell selection | `UAFcore.Tests` |
 | Event execution | Corpus event sweep reports no event type in the shipped designs is inert; `PlayMovieEvent` skips cleanly without a video host | `EventTypeCoverageTests`, `EventMovieTests` |
 | Editor | Modern-template New, item/monster/spell/special-ability editors, event editor, level map tools, per-pane undo, playtest | `UAFedit.*.Tests`, `GameLauncherTests` |
-| Map editing | Walls, blockage, zones, backdrops, step events, wall-slot/blockage sync, duplicate/delete level, per-level undo; optional 2:1 isometric view with 90° rotation, wall faces, facing highlights and compass | `LevelEditTests`, `IsometricMap*Tests`, `LevelsViewTests` |
+| Map editing | Walls, blockage, zones, backdrops, step events, wall-slot/blockage sync, duplicate/delete level, per-level undo; optional 2:1 isometric view with 90° rotation, wall faces, facing highlights and compass; Wireframe/Artwork styles with keyed wall/door/overlay art and rotation-dependent backface culling | `LevelEditTests`, `IsometricMap*Tests`, `IsometricArtworkTests`, `LevelsViewTests` |
 | Importer | FRUA conversion end-to-end on `HEIRS`, `TUTORIAL`, `SL4-FATH`; oracle diff harness | `UAF.Import.Frua.Tests`, `FruaImportOracleDiffTests` |
 | Media | PNG, BMP/PCX/JPG/TGA via SDL3_image, WAV/MP3, MIDI; fullscreen, window persistence, vsync and HiDPI flag | `UAF.Media.Tests`, `SdlHeadlessTests`, `WindowStateTests` |
 | Packaging/docs | Tag release workflow, checksums, version stamping, third-party notices, crash log, MkDocs site | `.github/workflows/`, `docs/CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md` |
@@ -71,7 +71,7 @@ Audited 2026-12-15 against baseline `eb61c25` plus the isometric map view on mac
 
 ## Verification limits
 
-- `reference/` is gitignored; tests return early when a corpus item is absent. Local runs had all 11 items, but hosted CI fetches only `dc-default`. Hosted CI has not run since the isometric map view was added.
+- `reference/` is gitignored; tests return early when a corpus item is absent. Local runs had all 11 items, but hosted CI fetches only `dc-default`. Hosted CI has not run since the isometric artwork work was added.
 - Visual review uses local `dev-screenshots/`; there is no committed reference-frame oracle or CI visual gate yet.
 - The local test run is macOS arm64 only; Windows and Linux are not locally verified.
 - `out/release` artifacts predate current HEAD, and no signed/notarized release exists yet.

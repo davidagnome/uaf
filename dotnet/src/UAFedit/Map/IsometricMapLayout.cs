@@ -46,6 +46,9 @@ public sealed record IsometricMapLayout(LevelMapModel? Model, MapCellGeometry Ge
     /// <summary>The view rotation in 90-degree steps.</summary>
     public MapViewRotation Rotation { get; init; } = MapViewRotation.Deg0;
 
+    /// <summary>Which wall height the active render style uses.</summary>
+    public MapRenderStyle RenderStyle { get; init; } = MapRenderStyle.Wireframe;
+
     /// <summary>Whether the level repeats past its edges.</summary>
     public bool Tile { get; init; } = true;
 
@@ -322,7 +325,9 @@ public sealed record IsometricMapLayout(LevelMapModel? Model, MapCellGeometry Ge
                         continue;
                     }
 
-                    var quad = projection.WallQuad(candidateColumn, candidateRow, facing, Rotation);
+                    var quad = projection.WallQuad(
+                        candidateColumn, candidateRow, facing, Rotation,
+                        height: projection.WallHeightFor(RenderStyle));
                     if (!PointInConvexPolygon(quad, world.X, world.Y))
                     {
                         continue;

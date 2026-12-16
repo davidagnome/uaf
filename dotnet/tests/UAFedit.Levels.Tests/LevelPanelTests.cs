@@ -305,9 +305,24 @@ public class LevelPanelTests
         Assert.Equal(rotation, panel.Rotation);
         Assert.Contains("N ↑", panel.CompassLabel);
         Assert.False(panel.IsDirty);
+
+        panel.Projection = MapProjection.Isometric;
+        Assert.Equal(MapRenderStyle.Wireframe, panel.RenderStyle);
+        Assert.False(panel.IsArtwork);
+        Assert.Equal(string.Empty, panel.ArtworkStatus);
+
+        panel.RenderStyle = MapRenderStyle.Artwork;
+        Assert.True(panel.IsArtwork);
+        Assert.False(panel.IsDirty);
+        Assert.Null(panel.EditedLevel);
+        Assert.False(string.IsNullOrWhiteSpace(panel.ArtworkStatus));
+
+        panel.RenderStyle = MapRenderStyle.Wireframe;
+        Assert.False(panel.IsArtwork);
+        Assert.Equal(string.Empty, panel.ArtworkStatus);
     }
 
-    /// <summary>The chosen projection and rotation follow the session across level switches.</summary>
+    /// <summary>The chosen projection, rotation and render style follow the session across levels.</summary>
     [Fact]
     public void Projection_and_rotation_persist_across_level_switches()
     {
@@ -322,18 +337,21 @@ public class LevelPanelTests
         var first = levels.Panel!;
         first.Projection = MapProjection.Isometric;
         first.Rotation = MapViewRotation.Deg270;
+        first.RenderStyle = MapRenderStyle.Artwork;
 
         levels.SelectByNumber(18);
         var second = levels.Panel!;
         Assert.NotSame(first, second);
         Assert.Equal(MapProjection.Isometric, second.Projection);
         Assert.Equal(MapViewRotation.Deg270, second.Rotation);
+        Assert.Equal(MapRenderStyle.Artwork, second.RenderStyle);
         Assert.False(second.IsDirty);
 
         levels.SelectByNumber(first.Entry.Number);
         Assert.Same(first, levels.Panel);
         Assert.Equal(MapProjection.Isometric, first.Projection);
         Assert.Equal(MapViewRotation.Deg270, first.Rotation);
+        Assert.Equal(MapRenderStyle.Artwork, first.RenderStyle);
     }
 
     /// <summary>Moving through the list builds a new panel, and reading it twice does not.</summary>

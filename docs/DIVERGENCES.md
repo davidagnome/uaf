@@ -13,6 +13,7 @@ found. A new divergence gets a row with the reference location and the reason.
 | Media | XMI, PSD and AVI decoding are not implemented | Original codecs | No managed decoder and no corpus fixture; listed in the status matrix |
 | UI | The editor is a workflow-based Avalonia UI, not the MFC dialogs | `UAFWinEd` dialogs | See [ADR 0002](adr/0002-workflow-editor.md) |
 | UI | The map editor offers an optional flat isometric projection with 90° rotation; top-down remains the default | Orthogonal 2-D editor map only | View-only projection over the same cells; no format or game-renderer change |
+| UI | Isometric Artwork style maps each wall/door/overlay sheet's E slot onto wall faces, culls back-facing textures to wireframe outlines, and falls back to wireframe for missing or unsupported (non-PNG) art | Editor has no 3-D art map; game viewport uses perspective wall slots | Editor-only visual aid; keeps the editor SDL-free and never changes saved data |
 | Events | `InnEvent` and `GPDLEvent` have no serialized shape | Obsolete/editor-only types | Neither can appear in a readable event list |
 | Combat | Turn undead requires the design's `TURN_ATTEMPT` script answer | Fully scripted | The port has no automatic table fallback; see the plan's PL-08 |
 

@@ -43,7 +43,8 @@ public sealed partial class LevelPanelViewModel : ObservableObject
     private LevelMapModel? model;
 
     /// <summary>Opens a level for editing. <paramref name="entry"/> must carry a readable file.</summary>
-    public LevelPanelViewModel(LoadedDesign design, LevelCatalogEntry entry)
+    public LevelPanelViewModel(LoadedDesign design, LevelCatalogEntry entry,
+                               MapArtCache? artCache = null)
     {
         ArgumentNullException.ThrowIfNull(design);
         ArgumentNullException.ThrowIfNull(entry);
@@ -51,6 +52,7 @@ public sealed partial class LevelPanelViewModel : ObservableObject
         Entry = entry;
         Palette = MapPalette.FromConfig(design.Config);
         Geometry = MapCellGeometry.FromConfig(design.Config);
+        ArtCache = artCache ?? new MapArtCache(design);
 
         var level = design.Level(entry.Position);
 
@@ -90,6 +92,13 @@ public sealed partial class LevelPanelViewModel : ObservableObject
     /// <summary>The available map projections.</summary>
     public static IReadOnlyList<MapProjection> Projections { get; } =
         Enum.GetValues<MapProjection>();
+
+    /// <summary>The available isometric wall render styles.</summary>
+    public static IReadOnlyList<MapRenderStyle> RenderStyles { get; } =
+        Enum.GetValues<MapRenderStyle>();
+
+    /// <summary>The per-design wall/door/overlay artwork cache.</summary>
+    public MapArtCache ArtCache { get; }
 
     /// <summary>Which level this is, with all three of its numbers.</summary>
     public LevelCatalogEntry Entry { get; }
@@ -163,8 +172,26 @@ public sealed partial class LevelPanelViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CompassLabel))]
     private MapViewRotation rotation = MapViewRotation.Deg0;
 
+    /// <summary>Whether isometric wall faces use the schematic or textured artwork renderer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsArtwork))]
+    [NotifyPropertyChangedFor(nameof(ArtworkStatus))]
+    private MapRenderStyle renderStyle = MapRenderStyle.Wireframe;
+
     /// <summary>Whether the isometric rotation controls are meaningful.</summary>
     public bool IsIsometric => Projection == MapProjection.Isometric;
+
+    /// <summary>Whether Artwork style is selected.</summary>
+    public bool IsArtwork => RenderStyle == MapRenderStyle.Artwork;
+
+    /// <summary>
+    /// A short status for the Artwork style, including how many faces/layers fall back to
+    /// wireframe. Empty in Wireframe mode.
+    /// </summary>
+    public string ArtworkStatus =>
+        RenderStyle == MapRenderStyle.Artwork && EffectiveModel is { } model
+            ? ArtCache.StatusFor(model).Summary
+            : string.Empty;
 
     /// <summary>A short compass legend for the map toolbar.</summary>
     public string CompassLabel => Projection == MapProjection.Isometric
@@ -450,6 +477,7 @@ public sealed partial class LevelPanelViewModel : ObservableObject
         OnPropertyChanged(nameof(Zones));
         OnPropertyChanged(nameof(StepEvents));
         OnPropertyChanged(nameof(SelectionDescription));
+        OnPropertyChanged(nameof(ArtworkStatus));
         NotifyEditState();
     }
 
@@ -560,7 +588,11 @@ public sealed partial class LevelPanelViewModel : ObservableObject
 
     private LevelMapModel? overridden;
 
-    partial void OnShowOverridesChanged(bool value) => OnPropertyChanged(nameof(EffectiveModel));
+    partial void OnShowOverridesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(EffectiveModel));
+        OnPropertyChanged(nameof(ArtworkStatus));
+    }
 
     /// <summary>
     /// The model the map draws, honouring <see cref="ShowOverrides"/>.

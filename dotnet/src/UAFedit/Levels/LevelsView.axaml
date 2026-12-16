@@ -94,6 +94,11 @@
               <ComboBox ItemsSource="{x:Static levels:LevelPanelViewModel.Projections}"
                         SelectedItem="{Binding Projection}" MinWidth="120"
                         ToolTip.Tip="Top-down is the original orthogonal map; Isometric is an editable 2:1 schematic with vertical wall faces." />
+              <TextBlock Text="Style" VerticalAlignment="Center" />
+              <ComboBox ItemsSource="{x:Static levels:LevelPanelViewModel.RenderStyles}"
+                        SelectedItem="{Binding RenderStyle}" MinWidth="100"
+                        IsEnabled="{Binding IsIsometric}"
+                        ToolTip.Tip="{Binding ArtworkStatus}" />
               <Button Content="Rotate left" Command="{Binding RotateLeftCommand}"
                       IsEnabled="{Binding IsIsometric}" />
               <Button Content="Rotate right" Command="{Binding RotateRightCommand}"
@@ -165,6 +170,8 @@
                                 Mode="{Binding Mode}"
                                 Projection="{Binding Projection}"
                                 Rotation="{Binding Rotation}"
+                                RenderStyle="{Binding RenderStyle}"
+                                ArtCache="{Binding ArtCache}"
                                 Palette="{Binding Palette}"
                                 Geometry="{Binding Geometry}"
                                 Zoom="{Binding Zoom, Mode=TwoWay}"

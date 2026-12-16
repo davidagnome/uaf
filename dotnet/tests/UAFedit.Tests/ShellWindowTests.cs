@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using UAF.Serialization;
 using UAFedit.Map;
 using UAFedit.ViewModels;
 using UAFedit.Views;
@@ -216,6 +217,230 @@ public class ShellWindowTests
                 Directory.Delete(scratch, recursive: true);
             }
         }
+    }
+
+    /// <summary>
+    /// Renders isometric Artwork style with synthetic keyed wall, door and overlay sheets.
+    /// </summary>
+    /// <remarks>
+    /// Front-facing faces use the tall textured walls and culled backfaces draw outline-only
+    /// wireframes. Set <c>UAF_SCREENSHOT_DIR</c> to write the review PNG.
+    /// </remarks>
+    [Fact]
+    public void The_editor_can_render_isometric_artwork_for_review()
+    {
+        string scratch = Path.Combine(Path.GetTempPath(), $"uaf-art-shot-{Guid.NewGuid():N}");
+        DesignTemplate.CreateAt(scratch);
+
+        try
+        {
+            string resources = Path.Combine(scratch, "Resources");
+            Directory.CreateDirectory(resources);
+
+            const int eLeft = 262, eTop = 146, eWidth = 112, eHeight = 134;
+            var wall = TestArtPng.Build(640, 480, (x, y) =>
+            {
+                bool inCrop = x >= eLeft && x < eLeft + eWidth &&
+                              y >= eTop && y < eTop + eHeight;
+                if (!inCrop)
+                {
+                    return (0, 255, 0);
+                }
+
+                int lx = x - eLeft;
+                int ly = y - eTop;
+                bool right = lx >= eWidth / 2;
+                bool bottom = ly >= eHeight / 2;
+                return (right, bottom) switch
+                {
+                    (false, false) => ((byte)220, (byte)40, (byte)40),
+                    (true, false) => ((byte)40, (byte)80, (byte)220),
+                    (false, true) => ((byte)220, (byte)200, (byte)30),
+                    _ => ((byte)190, (byte)50, (byte)190),
+                };
+            });
+            var door = TestArtPng.Build(640, 480, (x, y) =>
+            {
+                bool inCrop = x >= eLeft && x < eLeft + eWidth &&
+                              y >= eTop && y < eTop + eHeight;
+                if (!inCrop)
+                {
+                    return (0, 255, 0);
+                }
+
+                int lx = x - eLeft;
+                int ly = y - eTop;
+                return lx is >= 36 and < 76 && ly >= 8
+                    ? ((byte)110, (byte)70, (byte)30)
+                    : ((byte)0, (byte)255, (byte)0);
+            });
+            var overlay = TestArtPng.Build(640, 480, (x, y) =>
+            {
+                bool inCrop = x >= eLeft && x < eLeft + eWidth &&
+                              y >= eTop && y < eTop + eHeight;
+                if (!inCrop)
+                {
+                    return (0, 255, 0);
+                }
+
+                int lx = x - eLeft;
+                int ly = y - eTop;
+                return lx is >= 12 and < 28 && ly is >= 20 and < 44
+                    ? ((byte)255, (byte)230, (byte)40)
+                    : ((byte)0, (byte)255, (byte)0);
+            });
+
+            File.WriteAllBytes(Path.Combine(resources, "wall_test.png"), wall);
+            File.WriteAllBytes(Path.Combine(resources, "door_test.png"), door);
+            File.WriteAllBytes(Path.Combine(resources, "overlay_test.png"), overlay);
+
+            using (var design = LoadedDesign.Open(scratch, role: ArchiveRole.Editor))
+            {
+                var level = design.Level(0)!;
+                var slots = level.WallSets.ToList();
+                while (slots.Count <= 1)
+                {
+                    slots.Add(new WallSetSlot("", "", "", "", "", 0, 0, 0, "", 0, 0));
+                }
+
+                slots[1] = new WallSetSlot(
+                    WallFile: "wall_test.png",
+                    DoorFile: "door_test.png",
+                    OverlayFile: "overlay_test.png",
+                    SoundFile: string.Empty,
+                    AreaViewFile: string.Empty,
+                    Used: 1,
+                    DoorFirst: 0,
+                    DrawAreaView: 0,
+                    UnlockSpellId: string.Empty,
+                    BlendOverlay: 0,
+                    BlendAmount: 0);
+
+                var edited = level with { WallSets = slots };
+                foreach (var facing in LevelMapPainter.DrawOrder)
+                {
+                    edited = LevelEdits.PaintWall(edited, 1, 1, facing, 1);
+                }
+
+                DesignSaver.SaveLevel(scratch, "Level001.lvl", edited);
+            }
+
+            OnUiThread(window =>
+            {
+                var model = (MainWindowViewModel)window.DataContext!;
+                Assert.True(model.Open(scratch));
+                model.SelectedPane = EditorPane.Levels;
+                var panel = model.LevelsPane!.Panel!;
+                panel.Projection = MapProjection.Isometric;
+                panel.RenderStyle = MapRenderStyle.Artwork;
+                panel.Rotation = MapViewRotation.Deg0;
+                panel.SelectedCell = new MapPoint(1, 1);
+                panel.SelectedSide = UAFcore.Facing.North;
+                window.Width = 1200;
+                window.Height = 800;
+                window.UpdateLayout();
+
+                var map = Assert.Single(
+                    window.GetVisualDescendants().OfType<LevelMapView>());
+                map.ScrollToShow(1, 1);
+                window.UpdateLayout();
+
+                var bitmap = window.CaptureRenderedFrame();
+                if (bitmap is null)
+                {
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                    bitmap = window.GetLastRenderedFrame();
+                }
+
+                Assert.NotNull(bitmap);
+
+                if (Environment.GetEnvironmentVariable("UAF_SCREENSHOT_DIR") is { Length: > 0 } dir)
+                {
+                    Directory.CreateDirectory(dir);
+                    string path = Path.Combine(dir, "editor-levels-artwork.png");
+                    using (var file = File.Create(path))
+                    {
+                        bitmap!.Save(file);
+                    }
+
+                    Assert.True(new FileInfo(path).Length > 10_000,
+                                $"the artwork capture is only {new FileInfo(path).Length} bytes");
+                }
+            });
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Renders SomethingWild through Artwork style for a real wall-sheet review when the corpus
+    /// is checked out. Returns early on checkouts without reference data.
+    /// </summary>
+    [Fact]
+    public void SomethingWild_wall_art_can_be_rendered_for_review()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "Shared")))
+        {
+            dir = dir.Parent;
+        }
+
+        if (dir is null)
+        {
+            return;
+        }
+
+        string root = Path.Combine(dir.FullName, "reference", "SomethingWild.dsn");
+        if (!Directory.Exists(root))
+        {
+            return;
+        }
+
+        OnUiThread(window =>
+        {
+            var model = (MainWindowViewModel)window.DataContext!;
+            Assert.True(model.Open(root));
+            model.SelectedPane = EditorPane.Levels;
+            model.LevelsPane!.SelectByNumber(2);
+            var panel = model.LevelsPane.Panel!;
+            panel.Projection = MapProjection.Isometric;
+            panel.RenderStyle = MapRenderStyle.Artwork;
+            panel.Rotation = MapViewRotation.Deg0;
+            window.Width = 1200;
+            window.Height = 800;
+            window.UpdateLayout();
+
+            var map = Assert.Single(
+                window.GetVisualDescendants().OfType<LevelMapView>());
+            map.ScrollToShow(2, 2);
+            window.UpdateLayout();
+
+            var bitmap = window.CaptureRenderedFrame();
+            if (bitmap is null)
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                bitmap = window.GetLastRenderedFrame();
+            }
+
+            Assert.NotNull(bitmap);
+
+            if (Environment.GetEnvironmentVariable("UAF_SCREENSHOT_DIR") is { Length: > 0 } shots)
+            {
+                Directory.CreateDirectory(shots);
+                string path = Path.Combine(shots, "editor-levels-artwork-somethingwild.png");
+                using (var file = File.Create(path))
+                {
+                    bitmap!.Save(file);
+                }
+
+                Assert.True(new FileInfo(path).Length > 10_000);
+            }
+        });
     }
 
     /// <summary>The window loads, binds to the view model, and shows both panes.</summary>

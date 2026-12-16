@@ -37,6 +37,13 @@ public sealed class IsometricMapGeometry(MapCellGeometry geometry)
     /// <summary>Low schematic wall height as a fraction of the configured cell height.</summary>
     public const double WallHeightRatio = 0.5;
 
+    /// <summary>
+    /// Taller artwork wall height as a fraction of cell height. The default wall sheet's E slot is
+    /// about 112x134; multiplying by the projected edge length keeps the art approximately
+    /// undistorted instead of squashing a portrait wall face into a low strip.
+    /// </summary>
+    public const double ArtworkWallHeightRatio = 1.34;
+
     /// <summary>Half-width of a door gap, as a fraction of the wall's edge length.</summary>
     public const double DoorGapHalfWidth = 0.16;
 
@@ -63,8 +70,15 @@ public sealed class IsometricMapGeometry(MapCellGeometry geometry)
     /// <summary>Full diamond height, in unzoomed world units.</summary>
     public double DiamondHeight => HalfHeight * 2.0;
 
-    /// <summary>Wall face height, in unzoomed world units.</summary>
+    /// <summary>Low schematic wall face height, in unzoomed world units.</summary>
     public double WallHeight => Geometry.SquareHeight * WallHeightRatio;
+
+    /// <summary>Taller artwork wall height, in unzoomed world units.</summary>
+    public double ArtworkWallHeight => Geometry.SquareHeight * ArtworkWallHeightRatio;
+
+    /// <summary>The wall face height for a render style.</summary>
+    public double WallHeightFor(MapRenderStyle style) =>
+        style == MapRenderStyle.Artwork ? ArtworkWallHeight : WallHeight;
 
     /// <summary>
     /// A grid vertex in projected world space. Fractional <paramref name="u"/> and
@@ -132,37 +146,56 @@ public sealed class IsometricMapGeometry(MapCellGeometry geometry)
     /// fractions along the inset base edge, allowing door panels to be drawn as two pieces.
     /// </summary>
     public MapVertex[] WallQuad(int x, int y, Facing facing, MapViewRotation rotation,
-                                double start = 0.0, double end = 1.0)
+                                double start = 0.0, double end = 1.0, double? height = null)
     {
         var (s, e) = InsetEdge(x, y, facing, rotation, 1.0 - WallInset);
         var p0 = Lerp(s, e, start);
         var p1 = Lerp(s, e, end);
+        double wallHeight = height ?? WallHeight;
 
         return
         [
             p0,
             p1,
-            new MapVertex(p1.X, p1.Y - WallHeight),
-            new MapVertex(p0.X, p0.Y - WallHeight),
+            new MapVertex(p1.X, p1.Y - wallHeight),
+            new MapVertex(p0.X, p0.Y - wallHeight),
         ];
     }
 
     /// <summary>The one or two wall quads that draw a side, splitting the middle for a door.</summary>
     public IReadOnlyList<MapVertex[]> WallPanels(int x, int y, Facing facing,
-                                                 MapViewRotation rotation, bool doorGap)
+                                                 MapViewRotation rotation, bool doorGap,
+                                                 double? height = null)
     {
         if (!doorGap)
         {
-            return [WallQuad(x, y, facing, rotation)];
+            return [WallQuad(x, y, facing, rotation, height: height)];
         }
 
         double firstEnd = 0.5 - DoorGapHalfWidth;
         double secondStart = 0.5 + DoorGapHalfWidth;
         return
         [
-            WallQuad(x, y, facing, rotation, 0.0, firstEnd),
-            WallQuad(x, y, facing, rotation, secondStart, 1.0),
+            WallQuad(x, y, facing, rotation, 0.0, firstEnd, height),
+            WallQuad(x, y, facing, rotation, secondStart, 1.0, height),
         ];
+    }
+
+    /// <summary>
+    /// Whether a cell's wall face points toward the camera in the isometric view.
+    /// </summary>
+    /// <remarks>
+    /// A cell side's wall face belongs to the cell interior. At any rotation, the two edges on the
+    /// far/upper side of the cell's diamond have their interior faces turned toward the viewer;
+    /// the two near/lower edges point away. Comparing the edge midpoint's projected Y coordinate
+    /// with the cell centre's gives that classification without storing normals and rotates with
+    /// the view.
+    /// </remarks>
+    public bool IsFrontFacing(int x, int y, Facing facing, MapViewRotation rotation)
+    {
+        var center = CellCenter(x, y, rotation);
+        var midpoint = EdgeMidpoint(x, y, facing, rotation);
+        return midpoint.Y < center.Y;
     }
 
     /// <summary>

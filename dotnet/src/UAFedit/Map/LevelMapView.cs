@@ -4,7 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
+using UAF.Serialization;
 using UAFcore;
 using SurfaceRect = UAF.Media.SurfaceRect;
 
@@ -57,7 +59,8 @@ public class LevelMapView : Control
         AffectsRender<LevelMapView>(
             ModelProperty, ModeProperty, PaletteProperty, GeometryProperty,
             ZoomProperty, ScrollXProperty, ScrollYProperty, TileProperty,
-            SelectedCellProperty, SelectedSideProperty, ProjectionProperty, RotationProperty);
+            SelectedCellProperty, SelectedSideProperty, ProjectionProperty, RotationProperty,
+            RenderStyleProperty, ArtCacheProperty);
     }
 
     public LevelMapView()
@@ -102,6 +105,29 @@ public class LevelMapView : Control
     {
         get => GetValue(RotationProperty);
         set => SetValue(RotationProperty, value);
+    }
+
+    /// <summary>Whether isometric walls use the schematic or textured artwork renderer.</summary>
+    public static readonly StyledProperty<MapRenderStyle> RenderStyleProperty =
+        AvaloniaProperty.Register<LevelMapView, MapRenderStyle>(
+            nameof(RenderStyle), MapRenderStyle.Wireframe);
+
+    /// <inheritdoc cref="RenderStyleProperty"/>
+    public MapRenderStyle RenderStyle
+    {
+        get => GetValue(RenderStyleProperty);
+        set => SetValue(RenderStyleProperty, value);
+    }
+
+    /// <summary>The design's wall/door/overlay art cache, used in Artwork style.</summary>
+    public static readonly StyledProperty<MapArtCache?> ArtCacheProperty =
+        AvaloniaProperty.Register<LevelMapView, MapArtCache?>(nameof(ArtCache));
+
+    /// <inheritdoc cref="ArtCacheProperty"/>
+    public MapArtCache? ArtCache
+    {
+        get => GetValue(ArtCacheProperty);
+        set => SetValue(ArtCacheProperty, value);
     }
 
     /// <summary>What the centre of each cell shows.</summary>
@@ -259,6 +285,7 @@ public class LevelMapView : Control
         new(Model, Geometry)
         {
             Rotation = Rotation,
+            RenderStyle = RenderStyle,
             Zoom = Zoom,
             ScrollX = ScrollX,
             ScrollY = ScrollY,
@@ -267,7 +294,7 @@ public class LevelMapView : Control
 
     /// <summary>The painter the isometric view is currently drawing through.</summary>
     public IsometricMapPainter IsometricPainter =>
-        new(Geometry, Palette) { Mode = Mode, Rotation = Rotation };
+        new(Geometry, Palette) { Mode = Mode, Rotation = Rotation, RenderStyle = RenderStyle };
 
     /// <summary>The hovered cell/side in isometric mode, or null.</summary>
     public MapHit? HoverHit => hoverHit;
@@ -457,6 +484,33 @@ public class LevelMapView : Control
                                  PolygonGeometry(points));
         }
 
+        if (RenderStyle == MapRenderStyle.Artwork)
+        {
+            RenderArtworkWalls(context, layout, painter, model, visible);
+        }
+        else
+        {
+            RenderWireframeWalls(context, layout, painter, model, visible);
+        }
+
+        if (hoverHit is { } hover)
+        {
+            DrawFacingOverlay(context, layout, model, visible, hover, selected: false);
+        }
+
+        if (SelectedCell is { } selected)
+        {
+            DrawFacingOverlay(
+                context, layout, model, visible,
+                new MapHit(selected.X, selected.Y, SelectedSide, 0, 0),
+                selected: true);
+        }
+    }
+
+    private void RenderWireframeWalls(DrawingContext context, IsometricMapLayout layout,
+                                      IsometricMapPainter painter, LevelMapModel model,
+                                      IReadOnlyList<IsometricVisibleCell> visible)
+    {
         var wallMarks = new List<(IsoPolygon Mark, double DepthY, double DepthX, int Order)>();
         int order = 0;
         foreach (var item in visible)
@@ -497,18 +551,240 @@ public class LevelMapView : Control
                 item.Mark.Kind == IsoMarkKind.Wall ? wallPen : null,
                 PolygonGeometry(points));
         }
+    }
 
-        if (hoverHit is { } hover)
+    private readonly record struct ArtworkDrawItem(
+        IsometricWallFace? Face,
+        IsoPolygon? Mark,
+        double DepthY,
+        double DepthX,
+        int Order);
+
+    private void RenderArtworkWalls(DrawingContext context, IsometricMapLayout layout,
+                                     IsometricMapPainter painter, LevelMapModel model,
+                                     IReadOnlyList<IsometricVisibleCell> visible)
+    {
+        var items = new List<ArtworkDrawItem>();
+        int order = 0;
+
+        foreach (var item in visible)
         {
-            DrawFacingOverlay(context, layout, model, visible, hover, selected: false);
+            var cell = model.At(item.X, item.Y);
+            foreach (var face in painter.WallFaces(
+                         cell, item.Column, item.Row,
+                         facing => model.LayersAt(item.X, item.Y, facing)))
+            {
+                var depth = layout.Depth(item.Column, item.Row, face.Facing);
+                items.Add(new ArtworkDrawItem(face, null, depth.Y, depth.X, order++));
+            }
+
+            foreach (var block in painter.BlockageMarks(cell, item.Column, item.Row))
+            {
+                var depth = layout.Depth(item.Column, item.Row, block.Side);
+                items.Add(new ArtworkDrawItem(null, block, depth.Y, depth.X, order++));
+            }
         }
 
-        if (SelectedCell is { } selected)
+        items.Sort((a, b) =>
         {
-            DrawFacingOverlay(
-                context, layout, model, visible,
-                new MapHit(selected.X, selected.Y, SelectedSide, 0, 0),
-                selected: true);
+            int result = a.DepthY.CompareTo(b.DepthY);
+            if (result != 0)
+            {
+                return result;
+            }
+
+            result = a.DepthX.CompareTo(b.DepthX);
+            if (result != 0)
+            {
+                return result;
+            }
+
+            result = (a.Face is not null ? 0 : 1).CompareTo(b.Face is not null ? 0 : 1);
+            return result != 0 ? result : a.Order.CompareTo(b.Order);
+        });
+
+        var outlinePen = new Pen(Brush(Color.FromArgb(210, 235, 235, 235)),
+                                 Math.Max(1.0, layout.Zoom / 4.0));
+        double artworkHeight = layout.Projection.WallHeightFor(MapRenderStyle.Artwork);
+
+        foreach (var item in items)
+        {
+            if (item.Face is { } face)
+            {
+                DrawArtworkFace(context, layout, model, face, artworkHeight, outlinePen);
+            }
+            else if (item.Mark is { } mark)
+            {
+                context.DrawGeometry(
+                    Brush(mark.Color), null,
+                    PolygonGeometry(ToScreenPoints(layout, mark.Points)));
+            }
+        }
+    }
+
+    private void DrawArtworkFace(DrawingContext context, IsometricMapLayout layout,
+                                  LevelMapModel model, IsometricWallFace face,
+                                  double artworkHeight, IPen outlinePen)
+    {
+        var projection = layout.Projection;
+        var wallSlot = WallSlotAt(model, face.Layers.WallIndex);
+        var doorSlot = WallSlotAt(model, face.Layers.DoorIndex);
+        var overlaySlot = WallSlotAt(model, face.Layers.OverlayIndex);
+
+        string? wallFile = wallSlot?.WallFile;
+        string? doorFile = doorSlot?.DoorFile;
+        string? overlayFile = overlaySlot?.OverlayFile;
+
+        var wallTexture = ArtCache?.GetTexture(wallFile, WallLayer.Wall);
+        var doorTexture = string.IsNullOrWhiteSpace(doorFile)
+            ? null
+            : ArtCache?.GetTexture(doorFile, WallLayer.Door);
+        var overlayTexture = string.IsNullOrWhiteSpace(overlayFile)
+            ? null
+            : ArtCache?.GetTexture(overlayFile, WallLayer.Overlay);
+
+        var fullQuad = projection.WallQuad(
+            face.Column, face.Row, face.Facing, layout.Rotation,
+            height: artworkHeight);
+
+        if (!face.IsFrontFacing)
+        {
+            bool doorGap = !string.IsNullOrWhiteSpace(doorFile);
+            var panels = projection.WallPanels(
+                face.Column, face.Row, face.Facing, layout.Rotation,
+                doorGap, artworkHeight);
+            var color = IsometricMapPainter.Shade(
+                Palette.Wall(face.Layers.WallIndex), face.Facing);
+            var pen = new Pen(Brush(color), Math.Max(1.0, layout.Zoom * 0.5));
+            foreach (var panel in panels)
+            {
+                context.DrawGeometry(
+                    null, pen,
+                    PolygonGeometry(ToScreenPoints(layout, panel)));
+            }
+
+            return;
+        }
+
+        if (wallTexture is not null)
+        {
+            DrawTexturedQuad(context, layout, fullQuad, wallTexture);
+        }
+        else
+        {
+            bool doorGap = !string.IsNullOrWhiteSpace(doorFile) && doorTexture is null;
+            var panels = projection.WallPanels(
+                face.Column, face.Row, face.Facing, layout.Rotation,
+                doorGap, artworkHeight);
+            var color = IsometricMapPainter.Shade(
+                Palette.Wall(face.Layers.WallIndex), face.Facing);
+            foreach (var panel in panels)
+            {
+                context.DrawGeometry(
+                    Brush(color), outlinePen,
+                    PolygonGeometry(ToScreenPoints(layout, panel)));
+            }
+        }
+
+        if (doorTexture is null && overlayTexture is null)
+        {
+            return;
+        }
+
+        void DrawDoor()
+        {
+            if (doorTexture is not null)
+            {
+                DrawTexturedQuad(context, layout, fullQuad, doorTexture);
+            }
+        }
+
+        void DrawOverlay()
+        {
+            if (overlayTexture is not null)
+            {
+                DrawTexturedQuad(context, layout, fullQuad, overlayTexture,
+                                 OverlayOpacity(wallSlot));
+            }
+        }
+
+        if (wallSlot is { DoorFirst: not 0 })
+        {
+            DrawDoor();
+            DrawOverlay();
+        }
+        else
+        {
+            DrawOverlay();
+            DrawDoor();
+        }
+    }
+
+    private static double OverlayOpacity(WallSetSlot? wallSlot)
+    {
+        if (wallSlot is not { BlendOverlay: not 0 })
+        {
+            return 1.0;
+        }
+
+        int destinationWeight = Math.Clamp(wallSlot.BlendAmount, 0, 256);
+        return Math.Clamp((256.0 - destinationWeight) / 256.0, 0.0, 1.0);
+    }
+
+    private static WallSetSlot? WallSlotAt(LevelMapModel model, int index) =>
+        index > MapPalette.NoWall && index < model.WallSets.Count
+            ? model.WallSets[index]
+            : null;
+
+    /// <summary>
+    /// Maps a cropped wall texture onto an isometric wall quad with nearest-neighbour sampling.
+    /// </summary>
+    /// <remarks>
+    /// The quad is a parallelogram: the source texture's top edge maps to the wall top and its
+    /// bottom edge to the base. Avalonia's matrix maps the local texture rectangle to those four
+    /// screen points; the result is an affine transform with no per-pixel work in managed code.
+    /// </remarks>
+    private void DrawTexturedQuad(DrawingContext context, IsometricMapLayout layout,
+                                  MapVertex[] quad, MapArtTexture texture,
+                                  double opacity = 1.0)
+    {
+        if (texture.Width <= 0 || texture.Height <= 0 || quad.Length < 4)
+        {
+            return;
+        }
+
+        var baseStart = layout.Screen(quad[0]);
+        var baseEnd = layout.Screen(quad[1]);
+        var topStart = layout.Screen(quad[3]);
+        double height = baseStart.Y - topStart.Y;
+        if (height <= 0)
+        {
+            return;
+        }
+
+        var matrix = IsometricArtMapping.WallTextureMatrix(
+            baseStart, baseEnd, topStart, texture.Width, texture.Height);
+
+        var sourceRect = new Rect(0, 0, texture.Width, texture.Height);
+        var options = new RenderOptions
+        {
+            BitmapInterpolationMode = BitmapInterpolationMode.None,
+        };
+
+        using (context.PushRenderOptions(options))
+        using (context.PushTransform(matrix))
+        {
+            if (opacity < 0.999)
+            {
+                using (context.PushOpacity(opacity))
+                {
+                    context.DrawImage(texture.Bitmap, sourceRect, sourceRect);
+                }
+            }
+            else
+            {
+                context.DrawImage(texture.Bitmap, sourceRect, sourceRect);
+            }
         }
     }
 
@@ -551,7 +827,8 @@ public class LevelMapView : Control
             {
                 var panels = projection.WallPanels(
                     item.Column, item.Row, hit.Side, layout.Rotation,
-                    cell.HasDoorGap(hit.Side, model.WallSets));
+                    cell.HasDoorGap(hit.Side, model.WallSets),
+                    projection.WallHeightFor(layout.RenderStyle));
                 foreach (var panel in panels)
                 {
                     context.DrawGeometry(highlightBrush, facePen,

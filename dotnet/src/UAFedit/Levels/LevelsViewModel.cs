@@ -30,6 +30,7 @@ namespace UAFedit.Levels;
 public sealed partial class LevelsViewModel : ObservableObject
 {
     private readonly LoadedDesign design;
+    private readonly MapArtCache artCache;
 
     /// <summary>Opens the Level menu over a design.</summary>
     /// <param name="readFiles">
@@ -42,6 +43,7 @@ public sealed partial class LevelsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(design);
 
         this.design = design;
+        artCache = new MapArtCache(design);
         Catalog = LevelCatalog.Build(design, readFiles);
         Levels = [.. Catalog.Entries];
         Orphans = [.. Catalog.Orphans];
@@ -77,6 +79,10 @@ public sealed partial class LevelsViewModel : ObservableObject
     private readonly Dictionary<int, LevelPanelViewModel> panels = [];
     private MapProjection sessionProjection = MapProjection.TopDown;
     private MapViewRotation sessionRotation = MapViewRotation.Deg0;
+    private MapRenderStyle sessionRenderStyle = MapRenderStyle.Wireframe;
+
+    /// <summary>The wall/door/overlay artwork cache shared by this design's level panels.</summary>
+    public MapArtCache ArtCache => artCache;
 
     /// <summary>
     /// The open level, built on demand and kept per file position.
@@ -101,10 +107,11 @@ public sealed partial class LevelsViewModel : ObservableObject
 
             if (!panels.TryGetValue(entry.Position, out panel))
             {
-                panel = new LevelPanelViewModel(design, entry)
+                panel = new LevelPanelViewModel(design, entry, artCache)
                 {
                     Projection = sessionProjection,
                     Rotation = sessionRotation,
+                    RenderStyle = sessionRenderStyle,
                 };
                 panel.PropertyChanged += OnPanelChanged;
                 panels[entry.Position] = panel;
@@ -113,6 +120,7 @@ public sealed partial class LevelsViewModel : ObservableObject
             {
                 panel.Projection = sessionProjection;
                 panel.Rotation = sessionRotation;
+                panel.RenderStyle = sessionRenderStyle;
             }
 
             return panel;
@@ -153,6 +161,10 @@ public sealed partial class LevelsViewModel : ObservableObject
         else if (e.PropertyName == nameof(LevelPanelViewModel.Rotation) && sender is LevelPanelViewModel rotated)
         {
             sessionRotation = rotated.Rotation;
+        }
+        else if (e.PropertyName == nameof(LevelPanelViewModel.RenderStyle) && sender is LevelPanelViewModel styled)
+        {
+            sessionRenderStyle = styled.RenderStyle;
         }
     }
 

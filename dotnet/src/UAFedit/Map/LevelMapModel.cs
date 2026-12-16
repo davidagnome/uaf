@@ -17,6 +17,13 @@ namespace UAFedit.Map;
 /// </param>
 public readonly record struct LevelMapSide(int WallIndex, BlockageType Blockage, byte Background);
 
+/// <summary>The resolved wall, door and overlay slot indices for one cell side.</summary>
+/// <remarks>
+/// Door and overlay overrides are separate tables from the wall override in the reference, so the
+/// isometric artwork path needs all three indices rather than just <see cref="LevelMapSide.WallIndex"/>.
+/// </remarks>
+public readonly record struct LevelWallLayers(int WallIndex, int DoorIndex, int OverlayIndex);
+
 /// <summary>
 /// One cell as the map view needs it: its four sides, and the three per-cell facts the modes draw.
 /// </summary>
@@ -230,6 +237,42 @@ public sealed class LevelMapModel
         }
 
         return -1;
+    }
+
+    /// <summary>
+    /// The resolved wall, door and overlay slot indices for a cell side, honoring the per-cell
+    /// override tables.
+    /// </summary>
+    /// <remarks>
+    /// The wall override uses <see cref="UseWallIndex"/>; door and overlay overrides use
+    /// <see cref="UseDoorAndOverlayIndex"/>. When a door/overlay override is absent the reference
+    /// falls back to the cell's own wall index, not to the wall override.
+    /// </remarks>
+    public LevelWallLayers LayersAt(int x, int y, Facing facing)
+    {
+        var (wx, wy) = Wrap(x, y);
+        var cell = cells[(wy * Width) + wx];
+        var side = Side(cell, wx, wy, facing);
+        int baseIndex = cell.WallAt((int)facing);
+        int door = baseIndex;
+        int overlay = baseIndex;
+
+        if (ShowOverrides && stats?.Overrides is { } overrides)
+        {
+            if (Override(overrides, OverrideType.Door, wx, wy, facing,
+                         UseDoorAndOverlayIndex) is { } d)
+            {
+                door = d;
+            }
+
+            if (Override(overrides, OverrideType.Overlay, wx, wy, facing,
+                         UseDoorAndOverlayIndex) is { } o)
+            {
+                overlay = o;
+            }
+        }
+
+        return new LevelWallLayers(side.WallIndex, door, overlay);
     }
 
     private LevelMapSide Side(AreaMapCell cell, int x, int y, Facing facing)

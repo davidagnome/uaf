@@ -22,6 +22,21 @@ public enum IsoMarkKind
     Center,
 }
 
+/// <summary>One wall face that the artwork renderer can texture or cull.</summary>
+/// <param name="Column">Unrolled geometry column.</param>
+/// <param name="Row">Unrolled geometry row.</param>
+/// <param name="Cell">The wrapped level cell whose data is drawn.</param>
+/// <param name="Facing">The logical wall facing.</param>
+/// <param name="Layers">The resolved wall/door/overlay slot indices for this side.</param>
+/// <param name="IsFrontFacing">Whether the interior face points toward the camera.</param>
+public readonly record struct IsometricWallFace(
+    int Column,
+    int Row,
+    LevelMapCell Cell,
+    Facing Facing,
+    LevelWallLayers Layers,
+    bool IsFrontFacing);
+
 /// <summary>One projected polygon in unscaled world space.</summary>
 /// <param name="Points">The polygon vertices, in drawing order.</param>
 /// <param name="Color">The fill colour.</param>
@@ -57,6 +72,9 @@ public sealed class IsometricMapPainter(MapCellGeometry geometry, MapPalette pal
 
     /// <summary>The view's quarter-turn rotation.</summary>
     public MapViewRotation Rotation { get; init; } = MapViewRotation.Deg0;
+
+    /// <summary>Which wall height/render style the painter should use for wireframe marks.</summary>
+    public MapRenderStyle RenderStyle { get; init; } = MapRenderStyle.Wireframe;
 
     /// <summary>
     /// Everything drawn on the floor layer: the floor diamond and any mode-specific marks.
@@ -137,7 +155,8 @@ public sealed class IsometricMapPainter(MapCellGeometry geometry, MapPalette pal
             {
                 var panels = projection.WallPanels(
                     column, row, facing, Rotation,
-                    cell.HasDoorGap(facing, wallSets));
+                    cell.HasDoorGap(facing, wallSets),
+                    projection.WallHeightFor(RenderStyle));
                 var color = Shade(Palette.Wall(side.WallIndex), facing);
 
                 foreach (var panel in panels)
@@ -162,6 +181,65 @@ public sealed class IsometricMapPainter(MapCellGeometry geometry, MapPalette pal
     /// <inheritdoc cref="WallMarks(LevelMapCell, int, int, IReadOnlyList{WallSetSlot})"/>
     public IEnumerable<IsoPolygon> WallMarks(LevelMapCell cell, IReadOnlyList<WallSetSlot> wallSets) =>
         WallMarks(cell, cell.X, cell.Y, wallSets);
+
+    /// <summary>
+    /// Wall faces of one cell with their resolved layers and camera-facing classification.
+    /// </summary>
+    public IEnumerable<IsometricWallFace> WallFaces(
+        LevelMapCell cell, int column, int row, Func<Facing, LevelWallLayers> layersForFacing)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        ArgumentNullException.ThrowIfNull(layersForFacing);
+
+        foreach (var facing in LevelMapPainter.DrawOrder)
+        {
+            var layers = layersForFacing(facing);
+            if (layers.WallIndex <= MapPalette.NoWall)
+            {
+                continue;
+            }
+
+            yield return new IsometricWallFace(
+                column, row, cell, facing, layers,
+                projection.IsFrontFacing(column, row, facing, Rotation));
+        }
+    }
+
+    /// <summary>Test/simple overload applying the same layer indices to every side.</summary>
+    public IEnumerable<IsometricWallFace> WallFaces(
+        LevelMapCell cell, int column, int row, LevelWallLayers layers) =>
+        WallFaces(cell, column, row, _ => layers);
+
+    /// <summary>
+    /// Blockage strips in Walls mode, without any wall faces. Used by the artwork renderer so
+    /// editing markers stay visible over textures.
+    /// </summary>
+    public IEnumerable<IsoPolygon> BlockageMarks(LevelMapCell cell, int column, int row)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+
+        if (Mode != MapDisplayMode.Walls)
+        {
+            yield break;
+        }
+
+        foreach (var facing in LevelMapPainter.DrawOrder)
+        {
+            var side = cell.Side(facing);
+            if (side.Blockage == BlockageType.Open)
+            {
+                continue;
+            }
+
+            yield return new IsoPolygon(
+                projection.EdgeStrip(column, row, facing, Rotation,
+                                     IsometricMapGeometry.StripOuterScale,
+                                     IsometricMapGeometry.StripInnerScale),
+                Palette.Obstruction(side.Blockage),
+                IsoMarkKind.Blockage,
+                facing);
+        }
+    }
 
     /// <summary>Convenience enumeration of a cell's floor and wall marks in drawing order.</summary>
     public IEnumerable<IsoPolygon> Marks(LevelMapCell cell, IReadOnlyList<WallSetSlot> wallSets) =>

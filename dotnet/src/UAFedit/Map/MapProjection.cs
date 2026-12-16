@@ -12,6 +12,16 @@ public enum MapProjection
     Isometric = 1,
 }
 
+/// <summary>How the isometric map's wall faces are drawn.</summary>
+public enum MapRenderStyle
+{
+    /// <summary>The existing palette-coloured schematic with low walls.</summary>
+    Wireframe = 0,
+
+    /// <summary>Wall/door/overlay textures on front-facing walls, with culled faces in wireframe.</summary>
+    Artwork = 1,
+}
+
 /// <summary>The isometric view's rotation in 90-degree steps.</summary>
 public enum MapViewRotation
 {
