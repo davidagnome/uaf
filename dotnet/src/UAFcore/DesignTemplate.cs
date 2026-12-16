@@ -27,10 +27,11 @@ public static class DesignTemplate
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Beside the executable first, which is where a built editor ships it; then up the tree for
-    /// the copy in the source, which is where it is during development. A design is identified by
-    /// having <c>Data/game.dat</c>, not by its name, so a folder that merely happens to be called
-    /// <c>DefaultDesign.dsn</c> is not mistaken for one.
+    /// Beside the executable first, which is where a built editor ships it, and in
+    /// <c>../Resources</c> for a macOS app bundle (where codesign requires non-code folders to
+    /// live); then up the tree for the copy in the source, which is where it is during
+    /// development. A design is identified by having <c>Data/game.dat</c>, not by its name, so a
+    /// folder that merely happens to be called <c>DefaultDesign.dsn</c> is not mistaken for one.
     /// </para>
     /// <para>
     /// <b>The modern template is preferred over the legacy one.</b> The reference editor's
@@ -46,6 +47,16 @@ public static class DesignTemplate
         if (IsDesign(beside))
         {
             return beside;
+        }
+
+        // A macOS .app keeps non-code resources in Contents/Resources rather than beside the
+        // executable in Contents/MacOS. The editor's published template is moved there so the
+        // bundle can be code-signed.
+        string bundledResources = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "..", "Resources", "DefaultDesign.dsn"));
+        if (IsDesign(bundledResources))
+        {
+            return bundledResources;
         }
 
         return Walk("dotnet", "src", "UAFedit", "DefaultDesign.dsn")
@@ -137,8 +148,8 @@ public static class DesignTemplate
         if (templateRoot is not { } template || !IsDesign(template))
         {
             throw new InvalidOperationException(
-                "The template design could not be found. It should sit beside the editor as "
-                + "'DefaultDesign.dsn'.");
+                "The template design could not be found. It should ship with the editor as "
+                + "'DefaultDesign.dsn', beside it or in Resources/.");
         }
 
         if (Directory.Exists(destination) && Directory.EnumerateFileSystemEntries(destination).Any())

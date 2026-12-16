@@ -25,6 +25,8 @@ dotnet run --project dotnet/src/UAFcore.App -c Release -- path/to/Design.dsn
 dotnet run --project dotnet/src/UAFedit -c Release -- path/to/Design.dsn
 ```
 
+Launching the player without a design path opens the native design folder picker.
+
 Self-contained packages for Windows, macOS and Linux are produced by `tools/publish.sh` and
 `tools/release.sh`. Design authors migrating an existing module should start with
 [`docs/MIGRATION.md`](docs/MIGRATION.md).

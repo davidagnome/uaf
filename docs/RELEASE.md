@@ -42,5 +42,8 @@ as `-p:Version`, and `UAFcoreApp --version` prints the stamped assembly version.
 ## Signing status
 
 macOS notarization and Windows signing require credentials that are not in this repository. Until
-RE-02/RE-03 are supplied, release builds are unsigned; the README must say so and the release notes
+RE-02/RE-03 are supplied, macOS `.app` bundles are ad-hoc signed locally by `tools/release.sh`
+(verified with `codesign --verify --deep --strict`) but are not notarized; Windows artifacts are
+unsigned. The macOS zip is built with `ditto` so the nested ad-hoc signatures survive extraction;
+verify an unpacked bundle with `codesign --verify --deep --strict`. The README and release notes
 must include the Gatekeeper/SmartScreen workaround.

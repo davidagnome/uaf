@@ -1,17 +1,17 @@
 # Status
 
-Audited 2026-12-15 against baseline `eb61c25` plus the isometric map/artwork view on macOS arm64. This file records measured state. [PLAN.md](PLAN.md) owns scope and acceptance criteria, [HISTORY.md](HISTORY.md) records the timeline, and [status-matrix.md](status-matrix.md) holds generated coverage.
+Audited 2026-12-15 against baseline `eb61c25` plus the isometric map/artwork views and launcher fixes on macOS arm64. This file records measured state. [PLAN.md](PLAN.md) owns scope and acceptance criteria, [HISTORY.md](HISTORY.md) records the timeline, and [status-matrix.md](status-matrix.md) holds generated coverage.
 
 | Measurement | Value | Source |
 |---|---|---|
-| Tests | **5,805 passed, 0 failed** across 15 projects | `dotnet test dotnet/UAF.slnx -c Release` |
-| Source | 11 projects, ~117,500 C# lines | `find dotnet/src -name '*.cs'` excluding `bin`/`obj` |
-| Port commits | 475 since 2026-07-25; baseline `eb61c25` is on `origin/master` | `git log`, `git status -sb` |
+| Tests | **5,812 passed, 0 failed** across 15 projects | `dotnet test dotnet/UAF.slnx -c Release` |
+| Source | 11 projects, ~117,600 C# lines | `find dotnet/src -name '*.cs'` excluding `bin`/`obj` |
+| Port commits | 478 since 2026-07-25; baseline `eb61c25` is on `origin/master` | `git log`, `git status -sb` |
 | Corpus | 11 of 11 expected items present locally | `tools/corpus-report.py` |
 | Event types | 44 design types; 42 read and write; 2 have no serialized shape (`InnEvent`, `GPDLEvent`) | `tools/status-matrix.py` |
 | GPDL | 370 of 386 sub-opcodes implemented; 2 callable blocked, 14 unreachable | `tools/status-matrix.py` |
 | Editor | 9 wired tabs; 131 generated dialog templates remain unwired | `dotnet/src/UAFedit` |
-| Release artifacts | `out/release` holds 5.29.0 bundles dated 2026-08-29, older than HEAD | filesystem |
+| Release artifacts | Rebuilt locally in `out/release` for `5.30-486-g6e5158f`; macOS `.app` bundles are ad-hoc signed, not notarized | filesystem |
 
 ## Confirmed capabilities
 
@@ -74,5 +74,5 @@ Audited 2026-12-15 against baseline `eb61c25` plus the isometric map/artwork vie
 - `reference/` is gitignored; tests return early when a corpus item is absent. Local runs had all 11 items, but hosted CI fetches only `dc-default`. Hosted CI has not run since the isometric artwork work was added.
 - Visual review uses local `dev-screenshots/`; there is no committed reference-frame oracle or CI visual gate yet.
 - The local test run is macOS arm64 only; Windows and Linux are not locally verified.
-- `out/release` artifacts predate current HEAD, and no signed/notarized release exists yet.
+- `out/release` artifacts are local builds; macOS bundles pass local ad-hoc `codesign --verify --deep --strict` but have no Developer ID signing or notarization yet.
 - Full details: [status-matrix.md](status-matrix.md), [PLAN.md](PLAN.md), [DIVERGENCES.md](DIVERGENCES.md), [RELEASE.md](RELEASE.md).

@@ -23,6 +23,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/out/release"
 VERSION="${VERSION:-$(git -C "$ROOT" describe --tags --always 2>/dev/null || echo 0.0.0)}"
+# Tags are written vX.Y.Z, but MSBuild/Info.plist versions should not carry the leading v.
+VERSION="${VERSION#v}"
+export VERSION
+
+# CFBundleVersion/CFBundleShortVersionString must be dot-separated numbers; a git describe
+# string such as 5.30-486-g6e5158f stamps the assembly as 5.30.0, so use the same for the bundle.
+BUNDLE_VERSION="$(printf '%s' "$VERSION" | sed -nE 's/^([0-9]+(\.[0-9]+)*).*/\1/p')"
+case "$BUNDLE_VERSION" in
+  [0-9]*.[0-9]*.[0-9]*) ;;
+  [0-9]*.[0-9]*) BUNDLE_VERSION="$BUNDLE_VERSION.0" ;;
+  *) BUNDLE_VERSION="${BUNDLE_VERSION:-0}.0.0" ;;
+esac
 
 # The runtime identifiers this release covers.
 RIDS=(win-x64 osx-x64 osx-arm64 linux-x64)
@@ -52,6 +64,19 @@ bundle_macos() {
   # the bundled runtime relative to its own directory -- so the whole folder moves as one.
   cp -R "$src/." "$app/Contents/MacOS/"
 
+  # The game bundle has its own .app; the nested editor publish folder is not a valid bundle
+  # subcomponent and would make codesign treat it as nested code.
+  if [ -d "$app/Contents/MacOS/editor" ]; then
+    rm -rf "$app/Contents/MacOS/editor"
+  fi
+
+  # Non-code resources belong in Contents/Resources. Keeping the template out of MacOS/ lets the
+  # bundle be code-signed as one valid app.
+  if [ -d "$app/Contents/MacOS/DefaultDesign.dsn" ]; then
+    mkdir -p "$app/Contents/Resources"
+    mv "$app/Contents/MacOS/DefaultDesign.dsn" "$app/Contents/Resources/"
+  fi
+
   cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -68,9 +93,9 @@ bundle_macos() {
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>${VERSION}</string>
+    <string>${BUNDLE_VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>${VERSION}</string>
+    <string>${BUNDLE_VERSION}</string>
     <key>LSMinimumSystemVersion</key>
     <string>12.0</string>
     <key>NSHighResolutionCapable</key>
@@ -79,7 +104,20 @@ bundle_macos() {
 </plist>
 EOF
 
-  (cd "$OUT" && zip -qr "${app}.zip" "$(basename "$app")")
+  if command -v codesign >/dev/null 2>&1; then
+    # The copied apphost is ad-hoc signed with no Info.plist bound. Re-sign the completed bundle
+    # so the bundle itself is valid; Developer ID signing/notarization remains a separate step.
+    codesign --force --deep --sign - "$app"
+    codesign --verify --deep --strict "$app"
+  else
+    echo "  warning: codesign not found; ${app} is not signed" >&2
+  fi
+
+  # ditto preserves extended attributes: codesign --deep stores per-file signatures in
+  # com.apple.cs.* xattrs, which plain zip drops, leaving an extracted bundle that fails
+  # codesign verification.
+  rm -f "${app}.zip"
+  ditto -c -k --keepParent "$app" "${app}.zip"
   echo "  ${app}.zip"
 }
 
@@ -147,7 +185,8 @@ if [ "${NOTARIZE:-0}" = "1" ]; then
     xcrun notarytool submit "$app.notarize.zip" \
       --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
     xcrun stapler staple "$app"
-    rm -f "$app.notarize.zip"
+    rm -f "$app.notarize.zip" "${app}.zip"
+    ditto -c -k --keepParent "$app" "${app}.zip"
   done
 else
   info "not notarizing (set NOTARIZE=1 with APPLE_ID / APPLE_APP_PASSWORD / APPLE_TEAM_ID)"
