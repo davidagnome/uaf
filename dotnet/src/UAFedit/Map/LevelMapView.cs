@@ -357,7 +357,25 @@ public class LevelMapView : Control
         }
 
         hoverHit = null;
-        if (change.Property == ProjectionProperty)
+        if (Projection == MapProjection.Isometric)
+        {
+            MapPoint? target = SelectedCell;
+            if (target is null && Model is { Width: > 0, Height: > 0 } model)
+            {
+                target = new MapPoint(model.Width / 2, model.Height / 2);
+            }
+
+            if (target is { } point)
+            {
+                CenterOn(point);
+            }
+            else
+            {
+                ScrollX = 0;
+                ScrollY = 0;
+            }
+        }
+        else if (change.Property == ProjectionProperty)
         {
             if (SelectedCell is { } selected)
             {
@@ -368,10 +386,6 @@ public class LevelMapView : Control
                 ScrollX = 0;
                 ScrollY = 0;
             }
-        }
-        else if (Projection == MapProjection.Isometric && SelectedCell is { } selected)
-        {
-            CenterOn(selected);
         }
 
         InvalidateVisual();

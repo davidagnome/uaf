@@ -28,10 +28,11 @@ The editor is rendered through Avalonia's headless Skia backend:
 ```bash
 UAF_SCREENSHOT_DIR="$PWD/dev-screenshots" \
   dotnet test dotnet/tests/UAFedit.Tests/UAFedit.Tests.csproj -c Release \
-  --filter 'FullyQualifiedName~The_editor_can_be_captured_for_vision_review|FullyQualifiedName~The_editor_can_render_the_isometric_map_for_review|FullyQualifiedName~The_editor_can_render_isometric_artwork_for_review|FullyQualifiedName~SomethingWild_wall_art_can_be_rendered_for_review'
+  --filter 'FullyQualifiedName~The_editor_can_be_captured_for_vision_review|FullyQualifiedName~The_editor_can_render_the_isometric_map_for_review|FullyQualifiedName~The_editor_can_render_rotated_isometric_maps_for_review|FullyQualifiedName~The_editor_can_render_isometric_artwork_for_review|FullyQualifiedName~SomethingWild_wall_art_can_be_rendered_for_review'
 ```
 
-Writes `dev-screenshots/editor-levels.png`, `editor-levels-isometric.png` and
+Writes `dev-screenshots/editor-levels.png`, `editor-levels-isometric.png`,
+`editor-levels-isometric-90.png`, `editor-levels-isometric-270.png` and
 `editor-levels-artwork.png` at 1200×800, plus `editor-levels-artwork-somethingwild.png` when the
 `SomethingWild` corpus design is present. The tests also render without the env var, so a binding,
 layout or isometric drawing failure is caught on a normal run; the files are only review artefacts.

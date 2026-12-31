@@ -220,6 +220,81 @@ public class ShellWindowTests
     }
 
     /// <summary>
+    /// Renders the isometric map at 90° and 270° through the real Skia headless path.
+    /// </summary>
+    /// <remarks>
+    /// A quarter turn must keep the same wide 2:1 diamonds as 0°/180°, not swap the projected
+    /// axes into tall diamonds. Set <c>UAF_SCREENSHOT_DIR</c> to write review PNGs.
+    /// </remarks>
+    [Fact]
+    public void The_editor_can_render_rotated_isometric_maps_for_review()
+    {
+        string scratch = Path.Combine(Path.GetTempPath(), $"uaf-iso-rot-shot-{Guid.NewGuid():N}");
+        DesignTemplate.CreateAt(scratch);
+
+        try
+        {
+            OnUiThread(window =>
+            {
+                var model = (MainWindowViewModel)window.DataContext!;
+                Assert.True(model.Open(scratch));
+                model.SelectedPane = EditorPane.Levels;
+                var panel = model.LevelsPane!.Panel!;
+                panel.Projection = MapProjection.Isometric;
+                panel.Tile = false;
+                panel.SelectedCell = new MapPoint(1, 1);
+                panel.SelectedSide = UAFcore.Facing.North;
+                window.Width = 1200;
+                window.Height = 800;
+
+                foreach (var rotation in new[] { MapViewRotation.Deg90, MapViewRotation.Deg270 })
+                {
+                    panel.Rotation = rotation;
+                    window.UpdateLayout();
+
+                    var map = Assert.Single(
+                        window.GetVisualDescendants().OfType<LevelMapView>());
+                    map.ScrollToShow(1, 1);
+                    window.UpdateLayout();
+                    Assert.NotEmpty(map.IsometricLayout.Visible(
+                        map.Bounds.Width, map.Bounds.Height));
+
+                    var bitmap = window.CaptureRenderedFrame();
+                    if (bitmap is null)
+                    {
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                        bitmap = window.GetLastRenderedFrame();
+                    }
+
+                    Assert.NotNull(bitmap);
+
+                    if (Environment.GetEnvironmentVariable("UAF_SCREENSHOT_DIR") is { Length: > 0 } dir)
+                    {
+                        Directory.CreateDirectory(dir);
+                        string path = Path.Combine(
+                            dir, $"editor-levels-isometric-{rotation.Degrees()}.png");
+                        using (var file = File.Create(path))
+                        {
+                            bitmap!.Save(file);
+                        }
+
+                        Assert.True(new FileInfo(path).Length > 10_000,
+                                    $"the rotated isometric capture is only " +
+                                    $"{new FileInfo(path).Length} bytes");
+                    }
+                }
+            });
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
     /// Renders isometric Artwork style with synthetic keyed wall, door and overlay sheets.
     /// </summary>
     /// <remarks>

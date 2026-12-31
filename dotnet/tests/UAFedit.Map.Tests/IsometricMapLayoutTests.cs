@@ -168,19 +168,23 @@ public class IsometricMapLayoutTests
     }
 
     [Fact]
-    public void Center_on_places_the_cell_in_the_middle_of_a_tiled_viewport()
+    public void Center_on_places_the_cell_in_the_middle_of_a_tiled_viewport_for_every_rotation()
     {
-        var layout = new IsometricMapLayout(Model(40, 40), MapCellGeometry.Default)
+        foreach (var rotation in Enum.GetValues<MapViewRotation>())
         {
-            Zoom = 2,
-            Tile = true,
-        };
+            var layout = new IsometricMapLayout(Model(40, 40), MapCellGeometry.Default)
+            {
+                Rotation = rotation,
+                Zoom = 2,
+                Tile = true,
+            };
 
-        var centered = layout.CenterOn(17, 9, 300, 200);
-        var center = centered.CellCenterScreen(17, 9);
+            var centered = layout.CenterOn(17, 9, 300, 200);
+            var center = centered.CellCenterScreen(17, 9);
 
-        Assert.Equal(150, center.X, 6);
-        Assert.Equal(100, center.Y, 6);
+            Assert.Equal(150, center.X, 6);
+            Assert.Equal(100, center.Y, 6);
+        }
     }
 
     [Fact]

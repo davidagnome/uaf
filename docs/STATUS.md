@@ -1,15 +1,15 @@
 # Status
 
-Audited 2026-12-30 at `1760b9f` on macOS arm64, including the hosted CI runs for that commit. This
-file records measured state. [PLAN.md](PLAN.md) owns scope and acceptance criteria,
-[HISTORY.md](HISTORY.md) records the timeline, and [status-matrix.md](status-matrix.md) holds
-generated coverage.
+Audited 2026-12-30 at `ea0e7e8` plus the isometric rotation fix on macOS arm64, including the
+hosted CI runs for `1760b9f`. This file records measured state. [PLAN.md](PLAN.md) owns scope and
+acceptance criteria, [HISTORY.md](HISTORY.md) records the timeline, and
+[status-matrix.md](status-matrix.md) holds generated coverage.
 
 | Measurement | Value | Source |
 |---|---|---|
-| Tests | **5,812 passed, 0 failed** across 15 projects | `dotnet test dotnet/UAF.slnx -c Release` (local, all 11 corpus items present) |
+| Tests | **5,815 passed, 0 failed** across 15 projects | `dotnet test dotnet/UAF.slnx -c Release` (local, all 11 corpus items present) |
 | Source | 11 projects, 458 C# files, ~117,600 lines | `find dotnet/src -name '*.cs'` excluding `bin`/`obj` |
-| Port commits | 479 since 2026-07-25; `1760b9f` was pushed to `origin/master` on 2026-12-15 | `git log`, `git status -sb` |
+| Port commits | 480 since 2026-07-25; `1760b9f` was pushed to `origin/master` on 2026-12-15 | `git log`, `git status -sb` |
 | Corpus | 11 of 11 expected items present locally; `--require` exits 0 | `python3 tools/corpus-report.py --require` |
 | Event types | 44 design types; 42 read and write; 2 have no serialized shape (`InnEvent`, `GPDLEvent`); local designs use 27 types | `tools/status-matrix.py`, local event sweep |
 | GPDL | 370 of 386 sub-opcodes implemented; 2 callable blocked, 14 unreachable | `tools/status-matrix.py` |

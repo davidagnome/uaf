@@ -79,7 +79,9 @@ public static class MapViewRotationExtensions
         return $"N {arrows[0]} · E {arrows[1]} · S {arrows[2]} · W {arrows[3]} · {rotation.Degrees()}°";
     }
 
-    /// <summary>Rotates a point in screen/world coordinates clockwise by quarter turns.</summary>
+    /// <summary>
+    /// Rotates a logical grid point clockwise by quarter turns before isometric projection.
+    /// </summary>
     public static (double X, double Y) Rotate(double x, double y, int quarterTurns) =>
         (quarterTurns & 3) switch
         {
@@ -89,7 +91,7 @@ public static class MapViewRotationExtensions
             _ => (y, -x),
         };
 
-    /// <summary>The inverse of <see cref="Rotate"/>.</summary>
+    /// <summary>The inverse of <see cref="Rotate"/> on logical grid points.</summary>
     public static (double X, double Y) Unrotate(double x, double y, int quarterTurns) =>
         Rotate(x, y, -quarterTurns);
 }

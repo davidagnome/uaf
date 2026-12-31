@@ -27,6 +27,57 @@ public class IsometricMapGeometryTests
     }
 
     [Fact]
+    public void Every_rotation_keeps_the_same_2_to_1_diamond_shape()
+    {
+        foreach (var rotation in Enum.GetValues<MapViewRotation>())
+        {
+            var diamond = Geometry.Diamond(2, 3, rotation);
+            double width = diamond.Max(p => p.X) - diamond.Min(p => p.X);
+            double height = diamond.Max(p => p.Y) - diamond.Min(p => p.Y);
+
+            Assert.Equal(Geometry.DiamondWidth, width, 9);
+            Assert.Equal(Geometry.DiamondHeight, height, 9);
+
+            for (int i = 0; i < diamond.Length; i++)
+            {
+                var a = diamond[i];
+                var b = diamond[(i + 1) % diamond.Length];
+                Assert.Equal(Geometry.HalfWidth, Math.Abs(b.X - a.X), 9);
+                Assert.Equal(Geometry.HalfHeight, Math.Abs(b.Y - a.Y), 9);
+            }
+        }
+    }
+
+    [Fact]
+    public void Logical_grid_axes_follow_the_compass_at_every_rotation()
+    {
+        var expected = new Dictionary<MapViewRotation,
+            ((int X, int Y) N, (int X, int Y) E, (int X, int Y) S, (int X, int Y) W)>
+        {
+            [MapViewRotation.Deg0] = ((1, -1), (1, 1), (-1, 1), (-1, -1)),
+            [MapViewRotation.Deg90] = ((1, 1), (-1, 1), (-1, -1), (1, -1)),
+            [MapViewRotation.Deg180] = ((-1, 1), (-1, -1), (1, -1), (1, 1)),
+            [MapViewRotation.Deg270] = ((-1, -1), (1, -1), (1, 1), (-1, 1)),
+        };
+
+        foreach (var rotation in Enum.GetValues<MapViewRotation>())
+        {
+            var center = Geometry.CellCenter(2, 2, rotation);
+            foreach (var (actual, sign) in new[]
+                     {
+                         (Geometry.CellCenter(2, 1, rotation), expected[rotation].N),
+                         (Geometry.CellCenter(3, 2, rotation), expected[rotation].E),
+                         (Geometry.CellCenter(2, 3, rotation), expected[rotation].S),
+                         (Geometry.CellCenter(1, 2, rotation), expected[rotation].W),
+                     })
+            {
+                Assert.Equal(sign.X * Geometry.HalfWidth, actual.X - center.X, 9);
+                Assert.Equal(sign.Y * Geometry.HalfHeight, actual.Y - center.Y, 9);
+            }
+        }
+    }
+
+    [Fact]
     public void The_four_logical_edges_point_to_the_expected_diamond_sides()
     {
         var center = Geometry.CellCenter(3, 4, MapViewRotation.Deg0);

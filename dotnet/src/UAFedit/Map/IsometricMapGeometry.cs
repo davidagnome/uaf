@@ -20,8 +20,9 @@ public readonly record struct MapVertex(double X, double Y);
 /// Logical north is <c>v-1</c>, east <c>u+1</c>, south <c>v+1</c>, west <c>u-1</c>. At zero
 /// rotation those point up-right, down-right, down-left and up-left respectively; the four edges
 /// of a cell are labelled in logical compass order and all coordinates stay in the cell grid when
-/// the view is rotated. Wall faces rise vertically in screen space, so rotation only rotates their
-/// base edge, not their height.
+/// the view is rotated. Rotation turns the logical grid before the fixed 2:1 projection (not the
+/// projected screen point), so every quarter turn keeps the same diamond proportions. Wall faces
+/// rise vertically in screen space, so rotation only rotates their base edge, not their height.
 /// </para>
 /// <para>
 /// Each cell's wall faces are inset toward its own centre by <see cref="WallInset"/> of the
@@ -86,10 +87,10 @@ public sealed class IsometricMapGeometry(MapCellGeometry geometry)
     /// </summary>
     public MapVertex GridVertex(double u, double v, MapViewRotation rotation)
     {
-        double bx = (u - v) * HalfWidth;
-        double by = (u + v) * HalfHeight;
-        var (x, y) = MapViewRotationExtensions.Rotate(bx, by, rotation.QuarterTurns());
-        return new MapVertex(x, y);
+        // Rotate the logical grid before projecting, not the already-projected screen point.
+        // Rotating screen coordinates swaps the 2:1 diamond's width and height at 90°/270°.
+        var (ru, rv) = MapViewRotationExtensions.Rotate(u, v, rotation.QuarterTurns());
+        return new MapVertex((ru - rv) * HalfWidth, (ru + rv) * HalfHeight);
     }
 
     /// <summary>The projected centre of a cell.</summary>
@@ -114,7 +115,7 @@ public sealed class IsometricMapGeometry(MapCellGeometry geometry)
         return new MapVertex(x, y);
     }
 
-    /// <summary>Inverse-rotates a world point back to the unrotated grid projection.</summary>
+    /// <summary>Inverse-rotates a grid point back to the unrotated grid coordinates.</summary>
     public static MapVertex Unrotate(MapVertex point, MapViewRotation rotation)
     {
         var (x, y) = MapViewRotationExtensions.Unrotate(point.X, point.Y, rotation.QuarterTurns());
@@ -267,10 +268,12 @@ public sealed class IsometricMapGeometry(MapCellGeometry geometry)
     public (double U, double V) InverseProject(double worldX, double worldY,
                                                MapViewRotation rotation)
     {
-        var basePoint = Unrotate(new MapVertex(worldX, worldY), rotation);
-        double difference = basePoint.X / HalfWidth;
-        double sum = basePoint.Y / HalfHeight;
-        return ((difference + sum) / 2.0, (sum - difference) / 2.0);
+        double difference = worldX / HalfWidth;
+        double sum = worldY / HalfHeight;
+        double rotatedU = (difference + sum) / 2.0;
+        double rotatedV = (sum - difference) / 2.0;
+        return MapViewRotationExtensions.Unrotate(
+            rotatedU, rotatedV, rotation.QuarterTurns());
     }
 
     private (MapVertex Start, MapVertex End) InsetEdge(int x, int y, Facing facing,
