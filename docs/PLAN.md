@@ -1,6 +1,6 @@
 # Delivery plan
 
-- **Measured state:** [STATUS.md](STATUS.md), audited 2026-12-30 at `1760b9f`
+- **Measured state:** [STATUS.md](STATUS.md), audited 2026-12-30 at `f33f045`
 - **Timeline:** [HISTORY.md](HISTORY.md)
 - **Historical log:** [archive/PORTING-PLAN-2026-08-30.md](archive/PORTING-PLAN-2026-08-30.md), kept unchanged
 - **Decisions:** [ADR index](adr/README.md) · [DIVERGENCES.md](DIVERGENCES.md) · [SERIALIZATION.md](SERIALIZATION.md)
@@ -145,7 +145,7 @@ Only open items are listed. Closed IDs: `SR-01`, `SR-03`, `SR-11`; `PL-01`–`PL
 
 | Milestone | Scope | Exit criterion | Status |
 |---|---|---|---|
-| M0 — Baseline and archive | Archive old log; install plan, status and timeline; generate matrix; release tagging | Plan/status/history live; archive linked; matrix current; baseline tests green | Done locally; `1760b9f` is pushed; hosted CI is red on the current commit (see STATUS.md) |
+| M0 — Baseline and archive | Archive old log; install plan, status and timeline; generate matrix; release tagging | Plan/status/history live; archive linked; matrix current; baseline tests green | Done locally; baseline `f33f045`; hosted CI is red on the recorded `1760b9f` run (see STATUS.md) |
 | M1 — Player 0.9 | PL-23, PL-24, QA-02/03/04, MD-07 | Corpus sweep has no unimplemented corpus event; fixpoint covers corpus; frame budget; visual suite; 0.9 artifacts | In progress; local fixpoint on five designs, re-measured baseline and corpus report exist; hosted CI and visual oracle remain |
 | M2 — Editor 0.95 | ED-01–08, ED-10, ED-12, SR-02, SR-09, IM-01/04/05, QA-03 editor | New → edit map/events/DBs → validate → save → reference opens → playtest; undo/redo; modern template | In progress; modern template, editors, map tools including isometric Wireframe/Artwork, playtest, per-pane undo and dirty tracking exist |
 | M3 — Media/platform | MD-01–06, PL-08, PL-12, PL-14–18, IM-02/03 | Video works or degrades; FRUA music; outdoor combat; DPI/input; 3-OS QA | In progress; fullscreen, window state, vsync and HiDPI flag exist |
