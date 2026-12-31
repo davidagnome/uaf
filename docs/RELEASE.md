@@ -30,7 +30,9 @@ git push origin vX.Y.Z
 
 The `Release` workflow builds all four RIDs, writes and verifies `SHA256SUMS`, and attaches the
 artifacts and checksum file to the GitHub release. The tag version is passed to `dotnet publish`
-as `-p:Version`, and `UAFcoreApp --version` prints the stamped assembly version.
+as `-p:Version`, and `UAFcoreApp --version` prints the stamped assembly version. No tagged
+`Release` workflow run is recorded yet; current local build and CI details are in
+[STATUS.md](STATUS.md).
 
 ## After the tag
 
@@ -45,5 +47,7 @@ macOS notarization and Windows signing require credentials that are not in this 
 RE-02/RE-03 are supplied, macOS `.app` bundles are ad-hoc signed locally by `tools/release.sh`
 (verified with `codesign --verify --deep --strict`) but are not notarized; Windows artifacts are
 unsigned. The macOS zip is built with `ditto` so the nested ad-hoc signatures survive extraction;
-verify an unpacked bundle with `codesign --verify --deep --strict`. The README and release notes
-must include the Gatekeeper/SmartScreen workaround.
+verify an unpacked bundle with `codesign --verify --deep --strict`. The Linux AppImage step only
+runs when `appimagetool` is on PATH; locally it was skipped and only the `.tar.gz` was produced.
+The repository `README.md` records the Gatekeeper/SmartScreen workaround, and release notes must
+repeat it.

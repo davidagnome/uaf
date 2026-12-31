@@ -16,5 +16,5 @@ would still not answer the author's questions—what chains here, what is missin
 
 ## Consequence
 
-Every template is triaged as covered, merged, rebuilt or retired. ED-01 records the classification
-before the remaining editor work starts.
+Every template is triaged as covered, merged, rebuilt or retired. ED-01 tracks that classification;
+as of 2026-12-30 the 131 generated templates remain unwired and no committed triage exists yet.

@@ -16,4 +16,5 @@ file that no reference build wrote and could not be verified against the oracle.
 ## Consequence
 
 The refusal names the tag and the reason. A migration must either use a modern template or import
-`baseclass.txt`; the design stays readable in its old form until then.
+`baseclass.txt`; the original design is left untouched on disk, but the port's reader rejects those
+legacy shapes until it is migrated.

@@ -18,4 +18,5 @@ given a port-written level, so it is both modern and reference-loadable.
 ## Consequence
 
 `DesignTemplate.Locate` prefers the modern template; `LocateLegacy` keeps the old fixture available
-for migration tests. The editor packages the template beside the executable.
+for migration tests. The editor packages the template beside the executable, or in
+`Contents/Resources` inside a macOS `.app` bundle.

@@ -372,10 +372,14 @@ Recurring shapes across the concrete subclasses, worth expecting rather than dis
 
 ### Seventeen of the 44 types appear in no shipped design
 
-The six level-bearing designs in the corpus hold 6,234 events and use **27** types. The rest —
-including every one of `Damage`, `EncounterEvent`, `EnterPassword`, `HealParty`, `JournalEvent`,
-`PlayMovieEvent`, `SmallTown`, `TakePartyItems`, `TavernTales`, `Vault` and `WhoTries` — occur
-zero times, so the marker-counting walk that proves the other readers cannot reach them.
+The four designs walked by `EventWalkTests` (22 levels) hold 6,234 events and use **27** of the
+44 types. The remaining 17 types — 15 with serialized shapes plus `InnEvent` and `GPDLEvent` —
+occur zero times in the local corpus; adding the two committed templates and `ci-tier3` brings the
+local sweep to 6,240 events without adding a type. The absent readable types include every one of
+`Damage`, `EncounterEvent`, `EnterPassword`, `HealParty`, `JournalEvent`, `PlayMovieEvent`,
+`SmallTown`, `TakePartyItems`, `TavernTales`, `Vault` and `WhoTries`, so the marker-counting walk
+that proves the other readers cannot reach them. `EventTypesAbsentFromCorpusTests` supplies
+synthetic walks for the weakest of these.
 
 Where a corpus cannot check a record, **`Export(JWriter&)` can**. Every event type has one, and it
 is a second description of the same fields written independently of `Serialize` — so comparing the
@@ -637,8 +641,9 @@ exist only to read what older builds left behind. It follows that:
 - **Write the modern shape unconditionally.** Mirroring the reader's forks emits an old shape into
   a file stamped new, which is the one combination nothing can read.
 - **Name the version whose reader the output matches**, because it is not the version the record
-  was read at. For all four record types written so far it is 5.24, bound by the embedded
-  `PIC_DATA`'s `RestartFrame` — but check the record body too: `CHARACTER`'s own highest gate is
+  was read at. Most record writers stamp 5.24 (bound by the embedded `PIC_DATA`'s `RestartFrame`);
+  `GlobalStatsWriter` stamps 5.26 and tagged databases emit their current tag literals — see each
+  writer's `WrittenVersion`. Check the record body too: `CHARACTER`'s own highest gate is
   0.999702, where its seven ability scores widen from `BYTE` to `int`, 21 bytes appearing in the
   middle of the record.
 - **A storing branch can be almost empty.** `spellLimitsType` writes one `int` and has five

@@ -17,16 +17,20 @@ The mode loads the design, warms up for 10 frames, renders 300, and reports mill
 frame, frames per second, managed bytes allocated per frame and live managed memory. It never
 opens a window.
 
-## Baseline (2026-11-23)
+## Baseline (2026-12-30)
 
-| Design | Machine | Frame time | FPS | Allocation/frame | Live managed |
-|---|---|---:|---:|---:|---:|
-| `SomethingWild.dsn` (23 characters, 8 levels) | macOS arm64 | **0.72 ms** | ~1,380 | 6.3 KB | 14.4 MB |
-| `DefaultDesign.dsn` (empty template) | macOS arm64 | 0.27 ms | ~3,740 | 1.2 KB | 2.4 MB |
+Machine: Apple M4 Pro, macOS 27.3.1 arm64, .NET SDK 11.0.100 running the Release `net10.0` build.
 
-The 60 fps budget is **16.67 ms/frame**, so the software path has roughly twenty times the
-headroom at 640×480. A 4K window changes the presentation cost, not the framebuffer cost; the
-framebuffer is still 640×480 and SDL scales it with nearest-neighbour sampling.
+| Design | Frame time | FPS | Allocation/frame | Live managed |
+|---|---:|---:|---:|---:|
+| `reference/SomethingWild.dsn` (23 characters, 8 levels) | **0.79 ms** | ~1,260 | 6.3 KB | 14.4 MB |
+| `dotnet/src/UAFedit/DefaultDesign.dsn` (modern empty template, 0 characters, 1 level) | 0.32 ms | ~3,110 | 2.1 KB | 4.7 MB |
+
+The 60 fps budget is **16.67 ms/frame**, so the software path has roughly 21× headroom on
+`SomethingWild` and 52× on the empty template at 640×480. The earlier 2026-11-23 baseline was
+0.72 ms on `SomethingWild`; compare only runs on the same machine, runtime and build. A 4K window
+changes the presentation cost, not the framebuffer cost; the framebuffer is still 640×480 and SDL
+scales it with nearest-neighbour sampling.
 
 ## Budget
 

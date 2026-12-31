@@ -13,9 +13,10 @@ particular frame is deliberately promoted into a golden fixture.
 python3 tools/dev-screenshots.py
 ```
 
-Writes `dev-screenshots/<design>-start.png` and `<design>-event.png` for the committed template and
-any local corpus designs. Each is 640×480 from `UAFcoreApp --dump --steps <n>`: `--steps 0` is the
-untouched start frame, the default walks until an event.
+Writes `dev-screenshots/<design>-start.png` and `<design>-event.png` for the committed reference
+template plus `SomethingWild`, `Case` and `Ambassador's_Letter` when those local corpus designs are
+present. Each is converted from the 640×480 raw RGBA output of `UAFcoreApp --dump <raw> --steps <n>`
+(plus its `.dim` file): `--steps 0` is the untouched start frame, the default walks until an event.
 
 `--steps` is also what keeps the smoke test useful: a frame with no event is a viewport; the event
 frame is the event executor.
@@ -27,12 +28,14 @@ The editor is rendered through Avalonia's headless Skia backend:
 ```bash
 UAF_SCREENSHOT_DIR="$PWD/dev-screenshots" \
   dotnet test dotnet/tests/UAFedit.Tests/UAFedit.Tests.csproj -c Release \
-  --filter 'FullyQualifiedName~The_editor_can_be_captured_for_vision_review|FullyQualifiedName~The_editor_can_render_the_isometric_map_for_review|FullyQualifiedName~The_editor_can_render_isometric_artwork_for_review'
+  --filter 'FullyQualifiedName~The_editor_can_be_captured_for_vision_review|FullyQualifiedName~The_editor_can_render_the_isometric_map_for_review|FullyQualifiedName~The_editor_can_render_isometric_artwork_for_review|FullyQualifiedName~SomethingWild_wall_art_can_be_rendered_for_review'
 ```
 
 Writes `dev-screenshots/editor-levels.png`, `editor-levels-isometric.png` and
-`editor-levels-artwork.png` at 1200×800. The tests also render without the env var, so a binding,
+`editor-levels-artwork.png` at 1200×800, plus `editor-levels-artwork-somethingwild.png` when the
+`SomethingWild` corpus design is present. The tests also render without the env var, so a binding,
 layout or isometric drawing failure is caught on a normal run; the files are only review artefacts.
+The isometric and artwork captures were added 2026-12-15; none are committed as golden fixtures.
 
 ## First pass (2026-11-23)
 

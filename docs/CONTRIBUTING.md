@@ -12,6 +12,7 @@ no system SDL install is needed.
 dotnet restore dotnet/UAF.slnx
 dotnet build dotnet/UAF.slnx -c Release
 dotnet test dotnet/UAF.slnx -c Release
+# optional docs check (MkDocs Material installed): mkdocs build --strict
 ```
 
 Run the game and editor:
@@ -21,13 +22,15 @@ dotnet run --project dotnet/src/UAFcore.App -c Release -- path/to/Design.dsn
 dotnet run --project dotnet/src/UAFedit -c Release -- path/to/Design.dsn
 ```
 
-`dotnet/src/UAFedit` also accepts no path; File > New copies the committed modern template.
+The player with no design path opens the native folder picker. `dotnet/src/UAFedit` also accepts
+no path; File > New copies the committed modern template.
 
 ## Reference data and oracle
 
 `reference/` is gitignored. Tests that need it return early when it is absent, so a local green run
-may not have exercised the real corpus. `tools/corpus-report.py` prints what is present; CI puts
-the same report in its job summary.
+may not have exercised the real corpus. `tools/corpus-report.py --require` prints what is present
+and fails when incomplete; CI puts the same report in its job summary. Current local and hosted CI
+state is tracked in [STATUS.md](STATUS.md).
 
 The oracle rig needs a built `UAFWinEd.exe` with the oracle flags and CrossOver (or a Windows host).
 See `dotnet/tests/UAFedit.Oracle.Tests/ReferenceEditor.cs`. If the rig is unavailable those tests
@@ -37,19 +40,27 @@ return early rather than failing.
 
 | Path | Responsibility |
 |---|---|
+| `dotnet/src/UAF.Common` | Shared helpers, generated design versions, CLI startup parsing and crash log |
+| `dotnet/src/UAF.Data` | Design config and special-abilities text-file parsing |
 | `dotnet/src/UAF.Serialization` | File formats, records, readers and writers; no UI or engine types |
 | `dotnet/src/UAF.Rules` | Pure rules: dice, combat math, encumbrance, levelling |
 | `dotnet/src/UAF.Scripting` | GPDL compiler, virtual machine and Forth |
+| `dotnet/src/UAF.Media` | Managed framebuffer, image/audio codecs and media interfaces |
+| `dotnet/src/UAF.Media.Sdl` | SDL3 host bindings: window, input, audio, fonts, images, folder picker |
 | `dotnet/src/UAFcore` | Engine, events, combat, save projection |
 | `dotnet/src/UAFcore.App` | SDL3 host and command-line entry point |
 | `dotnet/src/UAFedit` | Avalonia editor |
 | `dotnet/src/UAF.Import.Frua` | Fixed-format FRUA importer |
-| `dotnet/tests` | xUnit tests by layer |
+| `dotnet/tests` | 15 xUnit test projects by layer |
 | `src` | C++ reference implementation, used as the oracle |
 | `docs/STATUS.md` | Measured current state and verification limits |
 | `docs/PLAN.md` | Forward plan, open work, milestones and criteria |
 | `docs/HISTORY.md` | Short milestone timeline |
 | `docs/status-matrix.md` | Generated event/file/dialog coverage |
+| `docs/PERFORMANCE.md` | Software-path benchmark baseline and budgets |
+| `docs/SCREENSHOTS.md` | Visual review workflow and capture commands |
+| `docs/RELEASE.md` | Release checklist and signing status |
+| `docs/DIVERGENCES.md` | Deliberate differences from the C++ reference |
 
 ## Rules for changes
 

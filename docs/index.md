@@ -15,8 +15,14 @@ Adventures. The original Windows C++ implementation remains in the repository as
 - [Generated status matrix](status-matrix.md)
 - [Design migration](MIGRATION.md)
 - [File-format reference](SERIALIZATION.md)
+- [Deliberate divergences](DIVERGENCES.md)
 - [Contributing](CONTRIBUTING.md)
+- [Releasing and signing](RELEASE.md)
 - [Performance baseline](PERFORMANCE.md)
 - [Screenshot review](SCREENSHOTS.md)
+- [Architecture decisions](adr/README.md)
+- [Archived plans](archive/README.md)
 
-The source and issue tracker live at <https://github.com/grannypron/uaf>.
+The upstream source and issue tracker live at <https://github.com/grannypron/uaf>; this
+checkout's `origin` remote is <https://github.com/davidagnome/uaf>. Hosted CI and release status
+are tracked in [STATUS.md](STATUS.md).

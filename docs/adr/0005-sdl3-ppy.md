@@ -15,5 +15,6 @@ DirectDraw/DirectSound and the MFC window layer without putting a platform type 
 
 ## Consequence
 
-`UAF.Media.Sdl` is the only project that knows SDL exists. The headless tests force the dummy
-drivers so the same code path runs on CI.
+`UAF.Media.Sdl` isolates the SDL bindings and is referenced only by the player host
+`UAFcore.App`; the engine (`UAFcore`) and editor (`UAFedit`) remain SDL-free. The headless tests
+force the dummy drivers so the same code path runs on CI.

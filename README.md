@@ -5,13 +5,14 @@ Updated emulator of Forgotten Realms: Unlimited Adventures (FRUA), a computer ga
 This is the official code repository of Dungeon Craft. It contains the original Windows C++ game
 and editor, and the active .NET 10 cross-platform port:
 
-* **`UAFcore`** — the game, on SDL3.
+* **`UAFcoreApp`** (engine library `UAFcore`) — the game, on SDL3.
 * **`UAFedit`** — the design editor, on Avalonia.
 * **`UAF.Serialization`** — the byte-compatible design file layer shared by both.
 
-The port reads the design versions the original tools accept and writes the current format, so
-existing designs keep working. Measured state is in [`docs/STATUS.md`](docs/STATUS.md), the
-forward plan in [`docs/PLAN.md`](docs/PLAN.md), and the timeline in
+The port reads the design versions the original tools accept for the record shapes it implements
+and writes the current format; known legacy-shape refusals are documented in
+[`docs/MIGRATION.md`](docs/MIGRATION.md). Measured state is in [`docs/STATUS.md`](docs/STATUS.md),
+the forward plan in [`docs/PLAN.md`](docs/PLAN.md), and the timeline in
 [`docs/HISTORY.md`](docs/HISTORY.md).
 
 Previously known as Unlimited Adventures Forever / UAForever (UAF).
@@ -30,6 +31,16 @@ Launching the player without a design path opens the native design folder picker
 Self-contained packages for Windows, macOS and Linux are produced by `tools/publish.sh` and
 `tools/release.sh`. Design authors migrating an existing module should start with
 [`docs/MIGRATION.md`](docs/MIGRATION.md).
+
+## Release builds and signing
+
+Local `tools/release.sh` builds write self-contained archives and `SHA256SUMS` to `out/release/`.
+macOS `.app` bundles are ad-hoc signed and verified locally, but not Developer ID signed or
+notarized; Windows artifacts are unsigned. Unpack macOS zips with Finder/Archive Utility (or
+`ditto -x -k`) so the extended signatures survive, then right-click the app and choose Open if
+Gatekeeper blocks it (or approve it in System Settings → Privacy & Security). On Windows, choose
+More info → Run anyway at the SmartScreen prompt. Current build and CI state is recorded in
+[`docs/STATUS.md`](docs/STATUS.md); signing work is tracked as RE-02/RE-03 in `docs/PLAN.md`.
 
 ## Folders
 
@@ -55,5 +66,6 @@ Self-contained packages for Windows, macOS and Linux are produced by `tools/publ
 * https://sourceforge.net/projects/uaf/ — project homepage and news
 * https://forums.goldbox.games/index.php — forum
 * https://gitter.im/uaf-gitter/community — chat room
-* https://grannypron.github.io/uaf/ — documentation site built with MkDocs and deployed by the
-  `Docs` workflow from `docs/`
+* https://grannypron.github.io/uaf/ — documentation site built with MkDocs; the `Docs` workflow
+  is configured to deploy it from `docs/` (currently failing because GitHub Pages is not enabled
+  on this repository; see `docs/STATUS.md`)
