@@ -1,7 +1,7 @@
 # Status
 
-Audited 2026-12-30 at `ea0e7e8` plus the isometric rotation fix on macOS arm64, including the
-hosted CI runs for `1760b9f`. This file records measured state. [PLAN.md](PLAN.md) owns scope and
+Audited 2026-12-30 at `31e650b` plus regenerated `out/publish` and `out/release` on macOS arm64,
+including the hosted CI runs for `1760b9f`. This file records measured state. [PLAN.md](PLAN.md) owns scope and
 acceptance criteria, [HISTORY.md](HISTORY.md) records the timeline, and
 [status-matrix.md](status-matrix.md) holds generated coverage.
 
@@ -9,12 +9,12 @@ acceptance criteria, [HISTORY.md](HISTORY.md) records the timeline, and
 |---|---|---|
 | Tests | **5,815 passed, 0 failed** across 15 projects | `dotnet test dotnet/UAF.slnx -c Release` (local, all 11 corpus items present) |
 | Source | 11 projects, 458 C# files, ~117,600 lines | `find dotnet/src -name '*.cs'` excluding `bin`/`obj` |
-| Port commits | 480 since 2026-07-25; `1760b9f` was pushed to `origin/master` on 2026-12-15 | `git log`, `git status -sb` |
+| Port commits | 481 since 2026-07-25; `1760b9f` was pushed to `origin/master` on 2026-12-15 | `git log`, `git status -sb` |
 | Corpus | 11 of 11 expected items present locally; `--require` exits 0 | `python3 tools/corpus-report.py --require` |
 | Event types | 44 design types; 42 read and write; 2 have no serialized shape (`InnEvent`, `GPDLEvent`); local designs use 27 types | `tools/status-matrix.py`, local event sweep |
 | GPDL | 370 of 386 sub-opcodes implemented; 2 callable blocked, 14 unreachable | `tools/status-matrix.py` |
 | Editor | 9 wired tabs; 131 generated dialog templates remain unwired | `dotnet/src/UAFedit` |
-| Release artifacts | Local `out/release` builds dated 2026-12-15, labeled `5.30-486-g6e5158f` (code identical to `1760b9f`): four macOS `.app`/zip pairs, Windows zip, Linux tar.gz, `SHA256SUMS` verifies; macOS bundles ad-hoc signed, not notarized; no AppImage | filesystem, `shasum -a 256 -c` |
+| Release artifacts | `out/publish` and `out/release` regenerated 2026-12-30 for `5.30-489-g31e650b`: four RIDs published; four macOS `.app`/zip pairs, Windows zip, Linux tar.gz, `SHA256SUMS` and all macOS bundle signatures verify; macOS bundles ad-hoc signed, not notarized; no AppImage | filesystem, `shasum -a 256 -c`, `codesign --verify --deep --strict` |
 | Hosted CI | `.NET` failed on `1760b9f` (Windows/Ubuntu tests; macOS cancelled); `Docs` build passed, Pages deploy failed 404; Oracle last passed at `eb61c25`; Release workflow has no runs | `gh run list/view`, 2026-12-30 |
 
 ## Confirmed capabilities
