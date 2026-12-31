@@ -60,6 +60,13 @@ public static class CombatMenu
     ];
 
     /// <summary>
+    /// Shortcut character indices from the original <c>CombatMenu</c> table
+    /// (<c>GameMenu.cpp:1143</c>). SPEED uses the P so it does not collide with SWEEP's S.
+    /// </summary>
+    public static readonly int[] ShortcutIndices =
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+
+    /// <summary>
     /// Fills a menu with the combat commands and applies the enable rules.
     /// </summary>
     /// <param name="acting">
@@ -87,12 +94,14 @@ public static class CombatMenu
     /// and disabled when it does not.
     /// </para>
     /// </remarks>
-    public static void Build(Menu menu, CombatOptions options, bool acting = true)
+    public static void Build(Menu menu, CombatOptions options, bool acting = true,
+                             MenuAnchors? anchors = null)
     {
         ArgumentNullException.ThrowIfNull(menu);
 
         menu.Reset();
         menu.Orientation = MenuOrientation.Horizontal;
+        Place(menu, anchors);
 
         for (int i = 0; i < Labels.Length; i++)
         {
@@ -101,7 +110,7 @@ public static class CombatMenu
             bool isSpecial = (CombatCommand)(i + 1) == CombatCommand.Special;
             menu.AddItem(isSpecial && !string.IsNullOrEmpty(options.SpecialActionName)
                 ? options.SpecialActionName
-                : Labels[i]);
+                : Labels[i], ShortcutIndices[i]);
         }
 
         if (!acting)
@@ -156,11 +165,14 @@ public static class CombatMenu
     /// </summary>
     public static readonly string[] AimManualLabels = ["TARGET", "EXIT"];
 
+    /// <summary>The shortcut indices for the AIM submenu (EXIT uses the X).</summary>
+    public static readonly int[] AimShortcuts = [0, 0, 0, 0, 0, 1];
+
     /// <summary>Fills a menu with the AIM submenu.</summary>
-    public static void BuildAim(Menu menu)
+    public static void BuildAim(Menu menu, MenuAnchors? anchors = null)
     {
         ArgumentNullException.ThrowIfNull(menu);
-        Fill(menu, AimLabels);
+        Fill(menu, AimLabels, AimShortcuts, anchors);
     }
 
     /// <summary>
@@ -172,9 +184,6 @@ public static class CombatMenu
     /// </remarks>
     public static readonly string[] CastLabels = ["CAST", "NEXT", "PREV", "EXIT"];
 
-    /// <summary>Puts the CAST menu up.</summary>
-    public static void BuildCast(Menu menu) => Fill(menu, CastLabels);
-
     /// <summary>
     /// The USE menu's entries, over the carried items (<c>ITEMS_MENU_DATA</c>,
     /// <c>RunEvent.cpp:15917</c>).
@@ -185,31 +194,69 @@ public static class CombatMenu
     /// </remarks>
     public static readonly string[] UseLabels = ["USE", "NEXT", "PREV", "EXIT"];
 
-    /// <summary>Puts the USE menu up.</summary>
-    public static void BuildUse(Menu menu) => Fill(menu, UseLabels);
-
     /// <summary>The game-speed menu (<c>SpeedMenu</c>, <c>GameMenu.cpp:1169</c>).</summary>
     public static readonly string[] SpeedLabels = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-    /// <summary>Puts the 1–9 game-speed menu up.</summary>
-    public static void BuildSpeed(Menu menu) => Fill(menu, SpeedLabels);
+    /// <summary>The shortcut indices for the manual-aim submenu.</summary>
+    public static readonly int[] AimManualShortcuts = [0, 1];
+
+    /// <summary>The shortcut indices for the CAST submenu.</summary>
+    public static readonly int[] CastShortcuts = [0, 0, 0, 1];
+
+    /// <summary>The shortcut indices for the USE submenu.</summary>
+    public static readonly int[] UseShortcuts = [0, 0, 0, 1];
+
+    /// <summary>The shortcut indices for the speed menu (each digit is its own first glyph).</summary>
+    public static readonly int[] SpeedShortcuts = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 
     /// <summary>Fills a menu with the manual-aim submenu.</summary>
-    public static void BuildAimManual(Menu menu)
+    public static void BuildAimManual(Menu menu, MenuAnchors? anchors = null)
     {
         ArgumentNullException.ThrowIfNull(menu);
-        Fill(menu, AimManualLabels);
+        Fill(menu, AimManualLabels, AimManualShortcuts, anchors);
     }
 
-    private static void Fill(Menu menu, string[] labels)
+    /// <summary>Puts the CAST menu up.</summary>
+    public static void BuildCast(Menu menu, MenuAnchors? anchors = null)
+    {
+        ArgumentNullException.ThrowIfNull(menu);
+        Fill(menu, CastLabels, CastShortcuts, anchors);
+    }
+
+    /// <summary>Puts the USE menu up.</summary>
+    public static void BuildUse(Menu menu, MenuAnchors? anchors = null)
+    {
+        ArgumentNullException.ThrowIfNull(menu);
+        Fill(menu, UseLabels, UseShortcuts, anchors);
+    }
+
+    /// <summary>Puts the 1–9 game-speed menu up.</summary>
+    public static void BuildSpeed(Menu menu, MenuAnchors? anchors = null)
+    {
+        ArgumentNullException.ThrowIfNull(menu);
+        Fill(menu, SpeedLabels, SpeedShortcuts, anchors);
+    }
+
+    private static void Fill(Menu menu, string[] labels, int[] shortcuts,
+                             MenuAnchors? anchors = null)
     {
         menu.Reset();
         menu.Orientation = MenuOrientation.Horizontal;
-        foreach (string label in labels)
+        Place(menu, anchors);
+
+        for (int i = 0; i < labels.Length; i++)
         {
-            menu.AddItem(label);
+            menu.AddItem(labels[i], i < shortcuts.Length ? shortcuts[i] : -1);
         }
         menu.SetAllItemsEnabled(true);
+    }
+
+    private static void Place(Menu menu, MenuAnchors? anchors)
+    {
+        if (anchors is not null)
+        {
+            menu.SetStartCoord(MenuAnchor.DefaultHorizontal, anchors, combat: true);
+        }
     }
 }
 

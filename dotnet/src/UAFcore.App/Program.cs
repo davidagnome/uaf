@@ -69,13 +69,17 @@ try
     }
 
     using var design = LoadedDesign.Open(root, new SdlImageDecoder(), rasterizer);
-    var game = new Game(design);
+    // Normal play opens the real Start menu; the diagnostic dump/benchmark paths keep the
+    // historical auto-seeded exploration party so their output stays about gameplay rendering.
+    var game = launch.Benchmark || launch.DumpPath is not null
+        ? new Game(design)
+        : Game.StartNew(design);
 
     Console.WriteLine($"{design.Name}, version {design.Globals.Version.Value:0.00}");
     Console.WriteLine($"  {design.Globals.Characters.Count} characters, " +
                       $"{design.LevelFiles.Count} levels, " +
                       $"font {design.Globals.Font}");
-    Console.WriteLine("  arrows move and turn, escape quits");
+    Console.WriteLine("  start menu, exploration bar, arrows move and turn, escape quits");
 
     if (launch.Benchmark)
     {

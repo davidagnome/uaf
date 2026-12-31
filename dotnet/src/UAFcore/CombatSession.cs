@@ -99,6 +99,9 @@ public sealed class CombatSession
     /// <summary>The targeting cursor.</summary>
     public AimCursor Cursor { get; }
 
+    /// <summary>The design's menu anchors, used to place the action ribbon.</summary>
+    public MenuAnchors Anchors { get; private set; } = MenuAnchors.Default;
+
     /// <summary>The player's action menu, rebuilt each time a player-run combatant acts.</summary>
     public Menu Menu { get; }
 
@@ -229,7 +232,8 @@ public sealed class CombatSession
                                       Func<string, SpellRecord?>? spellInfo = null,
                                       WallOverrides? overrides = null,
                                       bool useWallIndex = false,
-                                      int speed = 4)
+                                      int speed = 4,
+                                      MenuAnchors? anchors = null)
     {
         ArgumentNullException.ThrowIfNull(combat);
         ArgumentNullException.ThrowIfNull(dice);
@@ -274,6 +278,7 @@ public sealed class CombatSession
             NoMagic = combat.NoMagic != 0,
             spellInfo = spellInfo,
             Speed = Math.Clamp(speed, 0, 8),
+            Anchors = anchors ?? MenuAnchors.Default,
 
             // Kept so a monster joining mid-fight is measured the same way the first ones were.
             iconOf = SizeOf,
@@ -299,6 +304,18 @@ public sealed class CombatSession
         }
         session.BeginRound();
         return session;
+    }
+
+    /// <summary>
+    /// Selects the first combatant and opens its turn. The host calls this when the fight opens so
+    /// the opening frame already has its command ribbon, rather than waiting for another update.
+    /// </summary>
+    public void StartFirstTurn()
+    {
+        if (Acting == CombatMap.NoDude && IsActive)
+        {
+            Advance();
+        }
     }
 
     /// <summary>Adapts a single-die roller to <c>RollDice(sides, times, bonus)</c>.</summary>
@@ -353,7 +370,7 @@ public sealed class CombatSession
             return true;
         }
 
-        return input is { Kind: InputEventKind.KeyDown } key && HandlePlayerKey(actor, key.Key);
+        return input is { } next && HandlePlayerKey(actor, next);
     }
 
     /// <summary>Sets the game speed from the 1–9 menu and returns to the command menu.</summary>
@@ -362,7 +379,7 @@ public sealed class CombatSession
         Speed = Math.Clamp(Menu.ActiveItem, 0, 8);
         SpeedChanged?.Invoke(Speed);
         Mode = CombatMenuMode.Command;
-        CombatMenu.Build(Menu, OptionsFor(actor), acting: true);
+        CombatMenu.Build(Menu, OptionsFor(actor), acting: true, Anchors);
         Message = $"Game speed {Speed + 1}.";
         return true;
     }
@@ -468,7 +485,7 @@ public sealed class CombatSession
         }
 
         Mode = CombatMenuMode.Command;
-        CombatMenu.Build(Menu, OptionsFor(actor), acting: !actor.IsAuto);
+        CombatMenu.Build(Menu, OptionsFor(actor), acting: !actor.IsAuto, anchors: Anchors);
 
         // Name whose turn it is, so a player knows who the menu belongs to. The reference puts
         // this in the same text box, through FormatCombatMoveText and the menu title.
@@ -691,7 +708,7 @@ public sealed class CombatSession
 
             default:
                 Mode = CombatMenuMode.Command;
-                CombatMenu.Build(Menu, OptionsFor(actor));
+                CombatMenu.Build(Menu, OptionsFor(actor), anchors: Anchors);
                 return true;
         }
     }
@@ -726,7 +743,7 @@ public sealed class CombatSession
         Selecting = selection;
         selectingSpell = record;
         Mode = CombatMenuMode.SpellAiming;
-        CombatMenu.BuildAim(Menu);
+        CombatMenu.BuildAim(Menu, Anchors);
         Cursor.Next(combatants, actor);
         Renderer.EnsureVisible(Map, Cursor.X, Cursor.Y, VisibleTilesAcross, VisibleTilesDown);
         Message = selection.RemainingText();
@@ -753,7 +770,7 @@ public sealed class CombatSession
 
             case AimCommand.Manual:
                 Mode = CombatMenuMode.SpellAimingManual;
-                CombatMenu.BuildAimManual(Menu);
+                CombatMenu.BuildAimManual(Menu, Anchors);
                 Message = "Move the cursor.";
                 return true;
 
@@ -790,7 +807,7 @@ public sealed class CombatSession
         }
 
         Mode = CombatMenuMode.SpellAiming;
-        CombatMenu.BuildAim(Menu);
+        CombatMenu.BuildAim(Menu, Anchors);
         Message = Selecting!.RemainingText();
         return true;
     }
@@ -1060,12 +1077,26 @@ public sealed class CombatSession
         }
 
         Message = $"{actor.Name} is off automatic.";
-        CombatMenu.Build(Menu, OptionsFor(actor));
+        CombatMenu.Build(Menu, OptionsFor(actor), anchors: Anchors);
         return true;
     }
 
-    private bool HandlePlayerKey(Combatant actor, VirtualKey key)
+    private bool HandlePlayerKey(Combatant actor, InputEvent input)
     {
+        if (input.Kind == InputEventKind.TextInput)
+        {
+            // Shortcuts select and commit in one press, exactly as they do in the event menus.
+            return MenuInput.Handle(Menu, input) == MenuInputResult.Accepted
+                   && CommitMenuChoice(actor);
+        }
+
+        if (input.Kind != InputEventKind.KeyDown)
+        {
+            return false;
+        }
+
+        var key = input.Key;
+
         // Manual aiming steers with the arrows, so the menu cannot also use them.
         if (Mode is CombatMenuMode.AimingManual or CombatMenuMode.SpellAimingManual
             && Steer(key))
@@ -1084,27 +1115,29 @@ public sealed class CombatSession
                 return true;
 
             case VirtualKey.Return:
-                return Mode switch
-                {
-                    CombatMenuMode.Aiming => ChooseAim(actor, (AimCommand)(Menu.ActiveItem + 1)),
-                    CombatMenuMode.AimingManual =>
-                        ChooseAimManual(actor, (AimManualCommand)(Menu.ActiveItem + 1)),
-                    CombatMenuMode.ChoosingSpell =>
-                        ChooseSpell(actor, (CastCommand)(Menu.ActiveItem + 1)),
-                    CombatMenuMode.ChoosingItem =>
-                        ChooseItem(actor, (CastCommand)(Menu.ActiveItem + 1)),
-                    CombatMenuMode.SpellAiming =>
-                        ChooseSpellAim(actor, (AimCommand)(Menu.ActiveItem + 1)),
-                    CombatMenuMode.SpellAimingManual =>
-                        ChooseSpellAimManual(actor, (AimManualCommand)(Menu.ActiveItem + 1)),
-                    CombatMenuMode.Speed => ChooseSpeed(actor),
-                    _ => Choose(actor, CombatMenu.At(Menu.ActiveItem)),
-                };
+                return CommitMenuChoice(actor);
 
             default:
                 return false;
         }
     }
+
+    private bool CommitMenuChoice(Combatant actor) => Mode switch
+    {
+        CombatMenuMode.Aiming => ChooseAim(actor, (AimCommand)(Menu.ActiveItem + 1)),
+        CombatMenuMode.AimingManual =>
+            ChooseAimManual(actor, (AimManualCommand)(Menu.ActiveItem + 1)),
+        CombatMenuMode.ChoosingSpell =>
+            ChooseSpell(actor, (CastCommand)(Menu.ActiveItem + 1)),
+        CombatMenuMode.ChoosingItem =>
+            ChooseItem(actor, (CastCommand)(Menu.ActiveItem + 1)),
+        CombatMenuMode.SpellAiming =>
+            ChooseSpellAim(actor, (AimCommand)(Menu.ActiveItem + 1)),
+        CombatMenuMode.SpellAimingManual =>
+            ChooseSpellAimManual(actor, (AimManualCommand)(Menu.ActiveItem + 1)),
+        CombatMenuMode.Speed => ChooseSpeed(actor),
+        _ => Choose(actor, CombatMenu.At(Menu.ActiveItem)),
+    };
 
     /// <summary>
     /// Moves the cursor a square, while manual aiming (<c>COMBAT_AIM_MANUAL_MENU_DATA</c>'s arrow
@@ -1158,7 +1191,7 @@ public sealed class CombatSession
 
             case AimCommand.Manual:
                 Mode = CombatMenuMode.AimingManual;
-                CombatMenu.BuildAimManual(Menu);
+                CombatMenu.BuildAimManual(Menu, Anchors);
                 Message = "Move the cursor.";
                 return true;
 
@@ -1173,7 +1206,7 @@ public sealed class CombatSession
             default:
                 Mode = CombatMenuMode.Command;
                 Cursor.CenterOn(actor);
-                CombatMenu.Build(Menu, OptionsFor(actor));
+                CombatMenu.Build(Menu, OptionsFor(actor), anchors: Anchors);
                 return true;
         }
     }
@@ -1191,7 +1224,7 @@ public sealed class CombatSession
 
         Mode = CombatMenuMode.Command;
         Cursor.CenterOn(actor);
-        CombatMenu.Build(Menu, OptionsFor(actor));
+        CombatMenu.Build(Menu, OptionsFor(actor), anchors: Anchors);
         return true;
     }
 
@@ -1264,7 +1297,7 @@ public sealed class CombatSession
 
             default:
                 Mode = CombatMenuMode.Command;
-                CombatMenu.Build(Menu, OptionsFor(actor));
+                CombatMenu.Build(Menu, OptionsFor(actor), anchors: Anchors);
                 return true;
         }
     }
@@ -1331,7 +1364,7 @@ public sealed class CombatSession
             case CombatCommand.Aim:
                 // Opens the submenu rather than attacking outright: the player picks the target.
                 Mode = CombatMenuMode.Aiming;
-                CombatMenu.BuildAim(Menu);
+                CombatMenu.BuildAim(Menu, Anchors);
                 Cursor.Next(combatants, actor);
                 Renderer.EnsureVisible(Map, Cursor.X, Cursor.Y,
                                        VisibleTilesAcross, VisibleTilesDown);
@@ -1340,7 +1373,7 @@ public sealed class CombatSession
             case CombatCommand.Cast:
                 Mode = CombatMenuMode.ChoosingSpell;
                 SelectedSpell = 0;
-                CombatMenu.BuildCast(Menu);
+                CombatMenu.BuildCast(Menu, Anchors);
                 ShowSelectedSpell();
                 return true;
 
@@ -1354,7 +1387,7 @@ public sealed class CombatSession
 
                 Mode = CombatMenuMode.ChoosingItem;
                 SelectedItem = 0;
-                CombatMenu.BuildUse(Menu);
+                CombatMenu.BuildUse(Menu, Anchors);
                 ShowSelectedItem(actor);
                 return true;
             }
@@ -1368,7 +1401,7 @@ public sealed class CombatSession
 
             case CombatCommand.Speed:
                 Mode = CombatMenuMode.Speed;
-                CombatMenu.BuildSpeed(Menu);
+                CombatMenu.BuildSpeed(Menu, Anchors);
                 Menu.SetCurrentItem(Speed);
                 Message = "Game speed.";
                 return true;
@@ -1400,7 +1433,7 @@ public sealed class CombatSession
                 }
 
                 Message = $"{actor.Name} is on automatic.";
-                CombatMenu.Build(Menu, OptionsFor(actor), acting: false);
+                CombatMenu.Build(Menu, OptionsFor(actor), acting: false, Anchors);
                 return true;
 
             case CombatCommand.Delay:

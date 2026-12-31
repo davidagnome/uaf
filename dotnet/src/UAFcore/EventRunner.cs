@@ -73,8 +73,21 @@ public sealed class EventRunner
     /// <summary>A line describing an event this port presents but does not run.</summary>
     public string? Unimplemented { get; private set; }
 
-    /// <summary>Whether an event is on screen.</summary>
-    public bool IsActive => Current is not null;
+    /// <summary>
+    /// Whether an event, the startup menu, the party menu, or an adventure subscreen is on
+    /// screen. The startup and party menus have no <see cref="Current"/> event behind them.
+    /// </summary>
+    public bool IsActive => Current is not null || StartMenuOpen || PartyMenuOpen
+                            || AdventureScreenOpen;
+
+    /// <summary>Whether the startup menu is showing.</summary>
+    public bool StartMenuOpen { get; private set; }
+
+    /// <summary>Whether one of the exploration menu's pushed screens is showing.</summary>
+    public bool AdventureScreenOpen { get; private set; }
+
+    /// <summary>Whether BEGIN ADVENTURING has asked the host to enter exploration.</summary>
+    public bool StartAdventureRequested { get; private set; }
 
     /// <summary>
     /// Whether the event on screen replaces the dungeon view rather than drawing over it.
@@ -87,7 +100,7 @@ public sealed class EventRunner
     /// viewport itself. Every form-bearing screen to come — character stats, spells, camp — is in
     /// the second group.
     /// </remarks>
-    public bool OwnsScreen => Current is TreasureEvent;
+    public bool OwnsScreen => Current is TreasureEvent || StartMenuOpen || PartyMenuOpen;
 
     /// <summary>
     /// Whether what is on screen replaces the party roster as well as the dungeon view.
@@ -113,60 +126,8 @@ public sealed class EventRunner
                            MenuAnchors anchors)
     {
         ArgumentNullException.ThrowIfNull(gameEvent);
-        ArgumentNullException.ThrowIfNull(font);
-        ArgumentNullException.ThrowIfNull(box);
-        ArgumentNullException.ThrowIfNull(anchors);
-
+        PreparePresentation(font, box, anchors);
         Current = gameEvent;
-        this.font = font;
-        Box = box;
-        Unimplemented = null;
-
-        Menu.Reset();
-        Text.Clear();
-        Items = null;
-        Stats = null;
-        TakeRequested = false;
-        BackupRequested = false;
-        escapeSelects = null;
-        lastAnchors = anchors;
-        InventoryRows = null;
-        inventoryParent = null;
-        InventoryPage = 0;
-        InventoryRowIndex = 0;
-        LastRefusal = ReadyRefusal.None;
-        LastFix = null;
-        CastChoices = null;
-        castParent = null;
-        CastPage = 0;
-        CastIndex = 0;
-        LastCast = CastRefusal.None;
-        Aiming = null;
-        AimingSpell = null;
-        AimCursor = 0;
-        ShopRows = null;
-        ShopPage = 0;
-        ShopRowIndex = 0;
-        LastPurchase = BuyRefusal.None;
-        PartyMenuOpen = false;
-        partyMenuHall = null;
-        LastTraining = null;
-        Slots = null;
-        SlotMessage = null;
-        Roster = null;
-        rosterLines = [];
-        Confirming = PartyConfirm.None;
-        Creating = null;
-        CreationOffered = [];
-        ArtChoices = null;
-        SpellChoices = null;
-        spellScreen = null;
-        SpellMessage = null;
-        SaveMessage = null;
-        Typing = null;
-        TriesLeft = 0;
-        pendingIdentify = null;
-        pendingCampQuit = false;
 
         return gameEvent switch
         {
@@ -201,6 +162,175 @@ public sealed class EventRunner
             PasswordEvent password => BeginPassword(password, anchors),
             _ => BeginUnsupported(gameEvent),
         };
+    }
+
+    /// <summary>
+    /// Opens the original four-entry startup menu with no event underneath it.
+    /// </summary>
+    public EventStep BeginStartMenu(BitmapFont font, TextBoxMetrics box, MenuAnchors anchors)
+    {
+        PreparePresentation(font, box, anchors);
+        Current = null;
+        return ShowStartMenu();
+    }
+
+    /// <summary>
+    /// Prepares a screen pushed by the exploration menu. These screens have no event object;
+    /// the runner treats them as active until the screen is dismissed.
+    /// </summary>
+    private void PrepareAdventureScreen(BitmapFont font, TextBoxMetrics box, MenuAnchors anchors)
+    {
+        Current = null;
+        PreparePresentation(font, box, anchors);
+        AdventureScreenOpen = true;
+    }
+
+    /// <summary>Closes the exploration subscreen and returns the runner to idle.</summary>
+    private void CloseAdventureScreen()
+    {
+        Current = null;
+        Unimplemented = null;
+        if (adventureCampOpen)
+        {
+            CampPushedByEvent = true;
+        }
+        AdventureScreenOpen = false;
+        adventureCampOpen = false;
+        castFromAdventure = false;
+        inventoryFromAdventure = false;
+        statsFromAdventure = false;
+        CastChoices = null;
+        castParent = null;
+        InventoryRows = null;
+        Items = null;
+        Stats = null;
+        Typing = null;
+        Text.Clear();
+        Menu.Reset();
+    }
+
+    /// <summary>Opens CAST from the exploration menu (<c>CAST_ENV_ADVENTURE</c>).</summary>
+    public EventStep OpenAdventureCast(BitmapFont font, TextBoxMetrics box, MenuAnchors anchors)
+    {
+        PrepareAdventureScreen(font, box, anchors);
+        var step = OpenCast(null, fromAdventure: true, environment: CastingEnvironment.Adventure);
+        if (!CastOpen)
+        {
+            AdventureScreenOpen = false;
+        }
+        return step;
+    }
+
+    /// <summary>Opens VIEW from the exploration menu.</summary>
+    public EventStep OpenAdventureView(BitmapFont font, TextBoxMetrics box, MenuAnchors anchors)
+    {
+        PrepareAdventureScreen(font, box, anchors);
+        if (ActiveCharacterSheet?.Invoke() is { } sheet && font is not null)
+        {
+            Stats = new CharStatsForm();
+            Stats.Populate(font, sheet);
+            statsFromAdventure = true;
+            escapeSelects = 0;                   // Escape dismisses the sheet, as Return does.
+            return EventStep.Running;
+        }
+
+        AdventureScreenOpen = false;
+        Unimplemented = "[VIEW CHARACTER here -- not implemented]";
+        return EventStep.Running;
+    }
+
+    /// <summary>Opens INVENTORY from the exploration menu.</summary>
+    public EventStep OpenAdventureInventory(BitmapFont font, TextBoxMetrics box,
+                                            MenuAnchors anchors)
+    {
+        PrepareAdventureScreen(font, box, anchors);
+        var step = OpenInventory(Inventory.Menu, fromAdventure: true);
+        if (!InventoryOpen)
+        {
+            AdventureScreenOpen = false;
+        }
+        return step;
+    }
+
+    /// <summary>Opens ENCAMP from the exploration menu.</summary>
+    public EventStep OpenAdventureCamp(BitmapFont font, TextBoxMetrics box, MenuAnchors anchors)
+    {
+        PrepareAdventureScreen(font, box, anchors);
+        adventureCampOpen = true;
+        CampPushedByEvent = false;
+        campForceExit = 0;
+        return OpenCampMenu(string.Empty);
+    }
+
+    /// <summary>
+    /// Resets every transient screen and records the presentation context. Called both by
+    /// <see cref="Begin"/> and by the top-level menus, which have no event to begin.
+    /// </summary>
+    private void PreparePresentation(BitmapFont font, TextBoxMetrics box, MenuAnchors anchors)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+        ArgumentNullException.ThrowIfNull(box);
+        ArgumentNullException.ThrowIfNull(anchors);
+
+        this.font = font;
+        Box = box;
+        Unimplemented = null;
+
+        Menu.Reset();
+        Text.Clear();
+        Items = null;
+        Stats = null;
+        TakeRequested = false;
+        BackupRequested = false;
+        escapeSelects = null;
+        lastAnchors = anchors;
+        InventoryRows = null;
+        inventoryParent = null;
+        inventoryFromAdventure = false;
+        InventoryPage = 0;
+        InventoryRowIndex = 0;
+        LastRefusal = ReadyRefusal.None;
+        LastFix = null;
+        CastChoices = null;
+        castParent = null;
+        castFromAdventure = false;
+        CastEnvironment = CastingEnvironment.Camp;
+        CastPage = 0;
+        CastIndex = 0;
+        LastCast = CastRefusal.None;
+        Aiming = null;
+        AimingSpell = null;
+        AimCursor = 0;
+        ShopRows = null;
+        ShopPage = 0;
+        ShopRowIndex = 0;
+        LastPurchase = BuyRefusal.None;
+        StartMenuOpen = false;
+        PartyMenuOpen = false;
+        AdventureScreenOpen = false;
+        partyMenuHall = null;
+        adventureCampOpen = false;
+        campForceExit = 0;
+        slotsFromStart = false;
+        statsFromAdventure = false;
+        StartAdventureRequested = false;
+        LastTraining = null;
+        Slots = null;
+        SlotMessage = null;
+        Roster = null;
+        rosterLines = [];
+        Confirming = PartyConfirm.None;
+        Creating = null;
+        CreationOffered = [];
+        ArtChoices = null;
+        SpellChoices = null;
+        spellScreen = null;
+        SpellMessage = null;
+        SaveMessage = null;
+        Typing = null;
+        TriesLeft = 0;
+        pendingIdentify = null;
+        pendingCampQuit = false;
     }
 
     // ---- typed text ----------------------------------------------------------------------------
@@ -498,6 +628,14 @@ public sealed class EventRunner
     public Func<IReadOnlyList<SpellListEntry>>? CastableSpells { get; set; }
 
     /// <summary>
+    /// Environment-aware castable list, preferred over <see cref="CastableSpells"/> when set.
+    /// </summary>
+    public Func<CastingEnvironment, IReadOnlyList<SpellListEntry>>? CastableSpellsFor { get; set; }
+
+    /// <summary>Which environment the current CAST screen belongs to.</summary>
+    public CastingEnvironment CastEnvironment { get; private set; } = CastingEnvironment.Camp;
+
+    /// <summary>
     /// Casts the named spell for the active character; set by the host. Returns why it did not.
     /// </summary>
     public Func<string, CastRefusal>? CastSpell { get; set; }
@@ -514,6 +652,9 @@ public sealed class EventRunner
 
     private (string Label, int Shortcut)[]? castParent;
 
+    /// <summary>Whether closing CAST should return to exploration rather than the magic hub.</summary>
+    private bool castFromAdventure;
+
     /// <summary>
     /// <c>CAST_MENU_DATA</c> (<c>RunEvent.cpp:25832</c>) — the caster's memorised spells.
     /// </summary>
@@ -522,7 +663,9 @@ public sealed class EventRunner
     /// before drawing anything, which lands the player back on the menu underneath — so the entry
     /// looks like it did nothing rather than like it failed.
     /// </remarks>
-    private EventStep OpenCast((string Label, int Shortcut)[] parent)
+    private EventStep OpenCast((string Label, int Shortcut)[]? parent,
+                               bool fromAdventure = false,
+                               CastingEnvironment environment = CastingEnvironment.Camp)
     {
         if (CanCastSpells?.Invoke() == false)
         {
@@ -531,9 +674,11 @@ public sealed class EventRunner
         }
 
         castParent = parent;
+        castFromAdventure = fromAdventure;
+        CastEnvironment = environment;
         CastIndex = 0;
         LastCast = CastRefusal.None;
-        CastChoices = CastableSpells?.Invoke() ?? [];
+        CastChoices = CastableNow();
 
         Menu.Reset();
         SetupFixedMenu(lastAnchors, null, MenuOrientation.Horizontal, NonCombatCast.Menu);
@@ -541,6 +686,9 @@ public sealed class EventRunner
 
         return EventStep.Running;
     }
+
+    private IReadOnlyList<SpellListEntry> CastableNow() =>
+        CastableSpellsFor?.Invoke(CastEnvironment) ?? CastableSpells?.Invoke() ?? [];
 
     /// <summary>
     /// <c>CAST_MENU_DATA::OnKeypress</c> (<c>RunEvent.cpp:25754</c>).
@@ -570,7 +718,7 @@ public sealed class EventRunner
                     }
 
                     // The list is rebuilt because casting spent a copy, which can empty a row.
-                    CastChoices = CastableSpells?.Invoke() ?? [];
+                    CastChoices = CastableNow();
                     if (CastIndex >= CastPageRows.Count)
                     {
                         CastIndex = Math.Max(CastPageRows.Count - 1, 0);
@@ -590,9 +738,17 @@ public sealed class EventRunner
 
             default:
             {
+                bool fromAdventure = castFromAdventure;
+                castFromAdventure = false;
                 var parent = castParent;
                 CastChoices = null;
                 castParent = null;
+
+                if (fromAdventure)
+                {
+                    CloseAdventureScreen();
+                    return EventStep.Running;
+                }
 
                 Menu.Reset();
                 SetupFixedMenu(lastAnchors, null, MenuOrientation.Horizontal,
@@ -792,7 +948,7 @@ public sealed class EventRunner
         SetupFixedMenu(lastAnchors, null, MenuOrientation.Horizontal, NonCombatCast.Menu);
         escapeSelects = NonCombatCast.Menu.Length - 1;
 
-        CastChoices = CastableSpells?.Invoke() ?? [];
+        CastChoices = CastableNow();
         if (CastIndex >= CastPageRows.Count)
         {
             CastIndex = Math.Max(CastPageRows.Count - 1, 0);
@@ -2012,6 +2168,9 @@ public sealed class EventRunner
     /// <summary>Which town menu to rebuild when the inventory closes.</summary>
     private (string Label, int Shortcut)[]? inventoryParent;
 
+    /// <summary>Whether closing the inventory should return to exploration rather than a service.</summary>
+    private bool inventoryFromAdventure;
+
     /// <summary>Whether the inventory is the screen on top.</summary>
     public bool InventoryOpen => InventoryRows is not null;
 
@@ -2025,7 +2184,8 @@ public sealed class EventRunner
     /// event and popping it; this runner presents one event at a time and has to put the parent
     /// back by hand.
     /// </remarks>
-    private EventStep OpenInventory((string Label, int Shortcut)[] parent)
+    private EventStep OpenInventory((string Label, int Shortcut)[] parent,
+                                    bool fromAdventure = false)
     {
         if (ActiveCharacterItems?.Invoke() is not { } carried)
         {
@@ -2034,6 +2194,7 @@ public sealed class EventRunner
         }
 
         inventoryParent = parent;
+        inventoryFromAdventure = fromAdventure;
         InventoryPage = 0;
         InventoryRowIndex = 0;
         InventoryRows = Inventory.Rows(carried, ItemNames);
@@ -2188,10 +2349,18 @@ public sealed class EventRunner
         {
             case InventoryCommand.Exit:
             {
+                bool fromAdventure = inventoryFromAdventure;
+                inventoryFromAdventure = false;
                 var parent = inventoryParent;
                 InventoryRows = null;
                 inventoryParent = null;
                 Items = null;
+
+                if (fromAdventure)
+                {
+                    CloseAdventureScreen();
+                    return EventStep.Running;
+                }
 
                 Menu.Reset();
                 SetupFixedMenu(lastAnchors, null, MenuOrientation.Horizontal,
@@ -2869,11 +3038,30 @@ public sealed class EventRunner
     /// </remarks>
     private EventStep BeginCamp(CampEvent camp, MenuAnchors anchors)
     {
+        adventureCampOpen = false;
+        campForceExit = camp.ForceExit;
         SetupFixedMenu(anchors, null, MenuOrientation.Horizontal, CampMenu);
 
         escapeSelects = CampExit;
         UpdateCampMenu();
         ShowText(camp.Base.Text);
+        return EventStep.Running;
+    }
+
+    private EventStep OpenCampMenu(string text)
+    {
+        Menu.Reset();
+        SetupFixedMenu(lastAnchors, null, MenuOrientation.Horizontal, CampMenu);
+        escapeSelects = CampExit;
+        UpdateCampMenu();
+        if (!string.IsNullOrEmpty(text))
+        {
+            ShowText(text);
+        }
+        else
+        {
+            Text.Clear();
+        }
         return EventStep.Running;
     }
 
@@ -2964,13 +3152,14 @@ public sealed class EventRunner
     public const string ZapText = "**SHAZAM**ZapCmd()";
 
     /// <summary><c>ENCAMP_MENU_DATA::OnKeypress</c> (<c>RunEvent.cpp:9252</c>).</summary>
-    private EventStep ChooseCamp(CampEvent camp)
+    private EventStep ChooseCamp(CampEvent? camp = null)
     {
         switch (Menu.ActiveItem)
         {
             case 2 when ActiveCharacterSheet?.Invoke() is { } sheet && font is not null:
                 Stats = new CharStatsForm();
                 Stats.Populate(font, sheet);
+                statsFromAdventure = false;
                 return EventStep.Running;
 
             case 7:
@@ -3010,7 +3199,12 @@ public sealed class EventRunner
                 return OpenJournal(CampMenu);
 
             case CampExit:
-                BackupRequested = camp.ForceExit != 0;
+                BackupRequested = (camp?.ForceExit ?? campForceExit) != 0;
+                if (adventureCampOpen)
+                {
+                    CloseAdventureScreen();
+                    return EventStep.Running;
+                }
                 return Complete(happened: true);
 
             case CampQuit:
@@ -3088,6 +3282,9 @@ public sealed class EventRunner
     /// </remarks>
     public bool CampPushedByEvent { get; set; } = true;
 
+    private bool adventureCampOpen;
+    private int campForceExit;
+
     /// <summary>The active character's TALK event id; set by the host, which owns the party.</summary>
     public Func<uint>? TalkEventOfActive { get; set; }
 
@@ -3120,6 +3317,102 @@ public sealed class EventRunner
 
         BackupRequested = hall.ForceExit != 0;
         return Complete(happened: true);
+    }
+
+    /// <summary>The startup menu's four entries (<c>StartMenu</c>, <c>GameMenu.cpp:555</c>).</summary>
+    public static readonly (string Label, int Shortcut)[] StartMenu =
+        [("Create Character", 0), ("Add Character", 0), ("Load Saved Game", 0),
+         ("Exit From Game", 1)];
+
+    /// <summary>The exploration menu's seven entries (<c>AdventureMenu</c>, <c>GameMenu.cpp:1072</c>).</summary>
+    public static readonly (string Label, int Shortcut)[] AdventureMenu =
+        [("AREA", 0), ("CAST", 0), ("VIEW", 0), ("ENCAMP", 0), ("SEARCH", 0), ("LOOK", 0),
+         ("INVENTORY", 0)];
+
+    private const int StartCreate = 0;
+    private const int StartAdd = 1;
+    private const int StartLoad = 2;
+    private const int StartExit = 3;
+
+    /// <summary>Shows the startup menu, replacing whatever setup screen was up.</summary>
+    private EventStep ShowStartMenu()
+    {
+        StartMenuOpen = true;
+        PartyMenuOpen = false;
+        partyMenuHall = null;
+        AdventureScreenOpen = false;
+
+        Menu.Reset();
+        SetupFixedMenu(lastAnchors, null, MenuOrientation.Vertical, StartMenu);
+        Menu.SetStartCoord(MenuAnchor.DefaultVertical, lastAnchors);
+        if (CanCreateCharacter?.Invoke() == false)
+        {
+            Menu.SetItemEnabled(StartCreate, false);
+        }
+
+        escapeSelects = StartExit;
+        Text.Clear();
+        return EventStep.Running;
+    }
+
+    /// <summary>Whether character creation is allowed by the design's flags.</summary>
+    public Func<bool>? CanCreateCharacter { get; set; }
+
+    /// <summary><c>START_MENU_DATA::OnKeypress</c> (<c>RunEvent.cpp:1760</c>).</summary>
+    private EventStep ChooseStartMenu()
+    {
+        switch (Menu.ActiveItem)
+        {
+            case StartCreate:
+                return BeginCreation();
+
+            case StartAdd:
+                return OpenRoster();
+
+            case StartLoad:
+                return OpenSlots(saving: false, fromStart: true);
+
+            case StartExit:
+            default:
+                StartMenuOpen = false;
+                PartyMenuOpen = false;
+                QuitGame?.Invoke();
+                return EventStep.Finished;
+        }
+    }
+
+    /// <summary>
+    /// Returns to whichever top-level menu owns a completed create/add/load screen. From the
+    /// startup screen, a non-empty party moves on to the twelve-entry party menu, exactly as
+    /// <c>START_MENU_DATA::OnReturnToTopOfQueue</c> does.
+    /// </summary>
+    private EventStep ReturnToSetupMenu()
+    {
+        Menu.Reset();
+
+        if (StartMenuOpen)
+        {
+            if ((PartySize?.Invoke() ?? 0) > 0)
+            {
+                StartMenuOpen = false;
+                return OpenPartyMenu(null);
+            }
+
+            return ShowStartMenu();
+        }
+
+        SetupPartyMenu();
+        return EventStep.Running;
+    }
+
+    /// <summary>Puts the vertical twelve-entry party menu up over whatever owns it.</summary>
+    private void SetupPartyMenu()
+    {
+        Menu.Reset();
+        SetupFixedMenu(lastAnchors, null, MenuOrientation.Vertical, PartyMenu);
+        Menu.SetStartCoord(MenuAnchor.DefaultVertical, lastAnchors);
+        UpdatePartyMenu();
+        escapeSelects = PartyExit;
     }
 
     /// <summary>
@@ -3169,16 +3462,14 @@ public sealed class EventRunner
     /// are dark unless a training hall pushed it, and BEGIN ADVENTURING pops back to the hall
     /// rather than loading the starting level.
     /// </remarks>
-    private EventStep OpenPartyMenu(TrainingHallEvent hall)
+    private EventStep OpenPartyMenu(TrainingHallEvent? hall)
     {
         partyMenuHall = hall;
+        StartMenuOpen = false;
         PartyMenuOpen = true;
+        AdventureScreenOpen = false;
 
-        Menu.Reset();
-        SetupFixedMenu(lastAnchors, null, MenuOrientation.Vertical, PartyMenu);
-        UpdatePartyMenu();
-        escapeSelects = PartyExit;
-
+        SetupPartyMenu();
         return EventStep.Running;
     }
 
@@ -3200,10 +3491,12 @@ public sealed class EventRunner
     /// </remarks>
     private void UpdatePartyMenu()
     {
-        if (!PartyMenuOpen)
+        if (!PartyMenuOpen || Menu.Count < PartyMenu.Length)
         {
             return;
         }
+
+        Menu.SetAllItemsEnabled(true);
 
         bool canTrain = partyMenuHall is { } hall && CanTrainHere?.Invoke(hall) == true;
 
@@ -3220,6 +3513,23 @@ public sealed class EventRunner
         // The reference darkens SAVE inside a global event or a fight. Reached only from a
         // training hall so far, where neither holds -- but the screen has no other owner yet.
         Menu.SetItemEnabled(PartySave, true);
+
+        // The startup copy has no parent event; an empty party leaves every per-character action
+        // and BEGIN ADVENTURING dark. A training hall's borrowed menu keeps its existing rules.
+        if (partyMenuHall is null)
+        {
+            int? size = PartySize?.Invoke();
+            bool hasParty = size is > 0;
+            bool full = size is >= Party.MaxMembers;
+
+            Menu.SetItemEnabled(PartyAdd, !full);
+            Menu.SetItemEnabled(PartyRemove, hasParty);
+            Menu.SetItemEnabled(PartyModify, hasParty);
+            Menu.SetItemEnabled(PartyView, hasParty);
+            Menu.SetItemEnabled(PartyDelete, hasParty);
+            Menu.SetItemEnabled(PartyBegin, hasParty);
+            Menu.SetItemEnabled(PartyCreate, CanCreateCharacter?.Invoke() != false);
+        }
     }
 
     /// <summary>Whether the active character can train at this hall; set by the host.</summary>
@@ -3281,9 +3591,13 @@ public sealed class EventRunner
     /// The menu to rebuild when the screen closes, or null for the party menu. Camp pushes these
     /// screens too, and closing one there must not drop the player into a menu they never opened.
     /// </param>
-    private EventStep OpenSlots(bool saving, (string Label, int Shortcut)[]? parent = null)
+    private bool slotsFromStart;
+
+    private EventStep OpenSlots(bool saving, (string Label, int Shortcut)[]? parent = null,
+                                bool fromStart = false)
     {
         slotParent = parent;
+        slotsFromStart = fromStart;
 
         var slots = SaveSlotsAvailable?.Invoke() ?? SaveSlots.Under(null);
 
@@ -3334,13 +3648,26 @@ public sealed class EventRunner
         Slots = null;
         var parent = slotParent;
         slotParent = null;
+        bool fromStart = slotsFromStart;
+        slotsFromStart = false;
+
+        if (fromStart)
+        {
+            // A successful load from the startup screen replaces the party; a failed load or
+            // EXIT returns to the start menu where the player came from.
+            if (chosen != SaveSlots.Exit && SlotMessage is null
+                && (PartySize?.Invoke() ?? 0) > 0)
+            {
+                return OpenPartyMenu(null);
+            }
+
+            return ShowStartMenu();
+        }
 
         Menu.Reset();
         if (parent is null)
         {
-            SetupFixedMenu(lastAnchors, null, MenuOrientation.Vertical, PartyMenu);
-            UpdatePartyMenu();
-            escapeSelects = PartyExit;
+            SetupPartyMenu();
         }
         else
         {
@@ -4245,6 +4572,11 @@ public sealed class EventRunner
     public Action<CharacterRoster>? ApplyRoster { get; set; }
 
     /// <summary>
+    /// Where the roster list starts, from the design's <c>SELECT_ADD_CHARACTER_MENU_XY</c>.
+    /// </summary>
+    public Func<(int X, int Y)>? RosterOrigin { get; set; }
+
+    /// <summary>
     /// <c>ADD_CHARACTER_DATA</c> (<c>RunEvent.cpp:3192</c>) — every character available to join.
     /// </summary>
     private EventStep OpenRoster()
@@ -4273,6 +4605,8 @@ public sealed class EventRunner
         Menu.Reset();
         SetupFixedMenu(lastAnchors, null, MenuOrientation.Vertical,
                        [.. rosterLines.Select(l => (l.Label, l.Kind is RosterLine.Exit ? 1 : 0))]);
+        var origin = RosterOrigin?.Invoke() ?? (50, 70);
+        Menu.SetStartCoord(origin.X, origin.Y);
 
         escapeSelects = rosterLines.Count - 1;   // EXIT is always last
     }
@@ -4317,11 +4651,7 @@ public sealed class EventRunner
                 Roster = null;
                 rosterLines = [];
 
-                Menu.Reset();
-                SetupFixedMenu(lastAnchors, null, MenuOrientation.Vertical, PartyMenu);
-                UpdatePartyMenu();
-                escapeSelects = PartyExit;
-                return EventStep.Running;
+                return ReturnToSetupMenu();
             }
         }
     }
@@ -4461,16 +4791,13 @@ public sealed class EventRunner
             Creating = null;
             CreationOffered = [];
 
-            Menu.Reset();
-            SetupFixedMenu(lastAnchors, null, MenuOrientation.Vertical, PartyMenu);
-            UpdatePartyMenu();
-            escapeSelects = PartyExit;
+            var step = ReturnToSetupMenu();
 
-            if (!aborted)
+            if (!aborted && reached != CreationStep.Done)
             {
                 Unimplemented = $"[{reached} and the steps after it -- not implemented]";
             }
-            return EventStep.Running;
+            return step;
         }
 
         Typing = null;
@@ -4683,11 +5010,7 @@ public sealed class EventRunner
         ClassChoices = null;
         ClassPage = 0;
 
-        Menu.Reset();
-        SetupFixedMenu(lastAnchors, null, MenuOrientation.Vertical, PartyMenu);
-        UpdatePartyMenu();
-        escapeSelects = PartyExit;
-        return EventStep.Running;
+        return ReturnToSetupMenu();
     }
 
     private bool HandleClassChangeKey(VirtualKey key)
@@ -4781,11 +5104,7 @@ public sealed class EventRunner
             return ShowCreationStep();
         }
 
-        Menu.Reset();
-        SetupFixedMenu(lastAnchors, null, MenuOrientation.Vertical, PartyMenu);
-        UpdatePartyMenu();
-        escapeSelects = PartyExit;
-        return EventStep.Running;
+        return ReturnToSetupMenu();
     }
 
     /// <summary>
@@ -5159,15 +5478,13 @@ public sealed class EventRunner
         var parent = confirmParent;
         confirmParent = null;
 
-        Menu.Reset();
         if (parent is null)
         {
-            SetupFixedMenu(lastAnchors, null, MenuOrientation.Vertical, PartyMenu);
-            UpdatePartyMenu();
-            escapeSelects = PartyExit;
+            SetupPartyMenu();
         }
         else
         {
+            Menu.Reset();
             SetupFixedMenu(lastAnchors, null, MenuOrientation.Horizontal, parent);
             escapeSelects = parent.Length - 1;
             UpdateAlterMenu();
@@ -5231,18 +5548,40 @@ public sealed class EventRunner
                 return EventStep.Running;
             }
 
-            // Both leave. BEGIN pops back to whatever pushed the menu -- and the hall's
-            // OnReturnToTopOfQueue immediately backs the party up and chains, so popping back to
-            // it and finishing it are the same thing from here. EXIT is the game's own quit,
-            // which reached from a hall amounts to the same.
+            // BEGIN from the startup menu has no parent event: it closes setup and asks the host
+            // to enter exploration. From a training hall it pops back and finishes the hall's
+            // chain as before.
+            case PartyBegin when partyMenuHall is null:
+                if ((PartySize?.Invoke() ?? 0) <= 0)
+                {
+                    return EventStep.Running;
+                }
+                PartyMenuOpen = false;
+                StartMenuOpen = false;
+                AdventureScreenOpen = false;
+                StartAdventureRequested = true;
+                return EventStep.Finished;
+
             case PartyBegin:
+            {
+                BackupRequested = partyMenuHall?.ForceExit != 0;
+                PartyMenuOpen = false;
+                partyMenuHall = null;
+                return Complete(happened: true);
+            }
+
+            // EXIT is the game's own quit; on the hall path it also finishes the hall event, which
+            // existing callers rely on. The host's QuitGame callback stops the run loop.
             case PartyExit:
             {
                 bool backup = partyMenuHall?.ForceExit != 0;
                 PartyMenuOpen = false;
+                StartMenuOpen = false;
+                AdventureScreenOpen = false;
                 partyMenuHall = null;
 
                 BackupRequested = backup;
+                QuitGame?.Invoke();
                 return Complete(happened: true);
             }
 
@@ -5658,6 +5997,9 @@ public sealed class EventRunner
     /// <summary>The character sheet, while VIEW is showing it.</summary>
     public CharStatsForm? Stats { get; private set; }
 
+    /// <summary>Whether dismissing the sheet should return to exploration.</summary>
+    private bool statsFromAdventure;
+
     /// <summary>
     /// How many rows a paged list shows at once (<c>Items_Per_Page</c>, <c>Globals.cpp:141</c>).
     /// </summary>
@@ -5901,7 +6243,7 @@ public sealed class EventRunner
     /// </summary>
     public EventStep Handle(InputEvent input)
     {
-        if (Current is null)
+        if (!IsActive)
         {
             return EventStep.Finished;
         }
@@ -6062,6 +6404,11 @@ public sealed class EventRunner
         if (Stats is not null)
         {
             Stats = null;
+            if (statsFromAdventure)
+            {
+                statsFromAdventure = false;
+                CloseAdventureScreen();
+            }
             return EventStep.Running;
         }
 
@@ -6190,6 +6537,17 @@ public sealed class EventRunner
         if (PartyMenuOpen)
         {
             return ChoosePartyMenu();
+        }
+
+        if (StartMenuOpen)
+        {
+            return ChooseStartMenu();
+        }
+
+        // The exploration menu's encamp screen has no event underneath it.
+        if (adventureCampOpen)
+        {
+            return ChooseCamp();
         }
 
         return Current switch
@@ -6331,8 +6689,23 @@ public sealed class EventRunner
     /// <summary>Clears the presentation without running the chain.</summary>
     public void Cancel()
     {
+        if (adventureCampOpen)
+        {
+            CampPushedByEvent = true;
+        }
         Current = null;
         Unimplemented = null;
+        StartMenuOpen = false;
+        PartyMenuOpen = false;
+        AdventureScreenOpen = false;
+        adventureCampOpen = false;
+        castFromAdventure = false;
+        inventoryFromAdventure = false;
+        statsFromAdventure = false;
+        slotsFromStart = false;
+        StartAdventureRequested = false;
+        Stats = null;
+        Items = null;
         Text.Clear();
         Menu.Reset();
     }
@@ -6342,7 +6715,7 @@ public sealed class EventRunner
     {
         ArgumentNullException.ThrowIfNull(destination);
 
-        if (Current is null || font is null)
+        if (!IsActive || font is null)
         {
             return;
         }

@@ -57,9 +57,14 @@ public sealed class CharacterRoster
     /// Builds the roster from a save directory and a design's character list.
     /// </summary>
     /// <param name="inParty">Names already in the party, which start marked.</param>
+    /// <param name="includeAllDesignCharacters">
+    /// Whether every design character is offered as well as those flagged IsPreGen. Some designs
+    /// (including SomethingWild) ship their pre-generated roster without setting that flag.
+    /// </param>
     public static CharacterRoster Build(string? saveDirectory,
                                         IReadOnlyList<CharacterRecord> designCharacters,
-                                        IEnumerable<string>? inParty = null)
+                                        IEnumerable<string>? inParty = null,
+                                        bool includeAllDesignCharacters = false)
     {
         ArgumentNullException.ThrowIfNull(designCharacters);
 
@@ -83,7 +88,7 @@ public sealed class CharacterRoster
 
         for (int i = 0; i < designCharacters.Count; i++)
         {
-            if (designCharacters[i].IsPreGenerated != 0)
+            if (includeAllDesignCharacters || designCharacters[i].IsPreGenerated != 0)
             {
                 roster.entries.Add(
                     new RosterEntry(designCharacters[i].Name, RosterSource.PreGenerated, null, i));

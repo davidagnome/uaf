@@ -224,6 +224,18 @@ public class CharacterCreationTests
     }
 
     [Fact]
+    public void The_editors_help_placeholder_is_not_a_playable_race()
+    {
+        var races = new Dictionary<string, RaceRecord>
+        {
+            ["Human"] = Race("Human"),
+            ["$$Help"] = Race("$$Help"),
+        };
+
+        Assert.Equal(["Human"], CreationChoices.Races(races).Select(r => r.Id));
+    }
+
+    [Fact]
     public void The_class_hook_can_remove_a_class()
     {
         var offered = CreationChoices.ClassesFor(

@@ -43,7 +43,8 @@ public sealed class Game
     private readonly LoadedDesign design;
     private readonly Surface screen;
 
-    public Game(LoadedDesign design, int width = 640, int height = 480, int levelIndex = 0)
+    public Game(LoadedDesign design, int width = 640, int height = 480, int levelIndex = 0,
+                bool startAtMenu = false)
     {
         ArgumentNullException.ThrowIfNull(design);
 
@@ -144,10 +145,14 @@ public sealed class Game
         Party = new Party { Pooled = new Purse(Money) };
         Vaults = new GlobalVaults(Money);
 
-        // A stand-in party -- see the remarks on the property.
-        foreach (var member in design.Globals.Characters.Take(6))
+        // A stand-in party -- see the remarks on the property. Normal application startup uses
+        // startAtMenu and builds the party through the real start/roster flow instead.
+        if (!startAtMenu)
         {
-            Party.Add(new Character(member, Money));
+            foreach (var member in design.Globals.Characters.Take(6))
+            {
+                Party.Add(new Character(member, Money));
+            }
         }
 
         // Damage and healing act on the party through PartyAffect, so neither needs the player to
@@ -177,8 +182,16 @@ public sealed class Game
         Runner.SaveToSlot = SaveToSlot;
         Runner.LoadFromSlot = LoadFromSlot;
 
+        // Every global character is part of the design's roster: SomethingWild ships 23
+        // pre-generated characters without setting the per-record IsPreGen flag.
         Runner.AvailableCharacters = () => CharacterRoster.Build(
-            SaveDirectory, design.Globals.Characters, Party.Members.Select(m => m.Name));
+            SaveDirectory, design.Globals.Characters, Party.Members.Select(m => m.Name),
+            includeAllDesignCharacters: true);
+        Runner.RosterOrigin = () =>
+            design.Config.TryGetPoint("SELECT_ADD_CHARACTER_MENU_XY", out int rx, out int ry,
+                                      consume: false)
+                ? (rx, ry)
+                : (50, 70);
 
         Runner.ApplyRoster = ApplyRoster;
 
@@ -303,6 +316,10 @@ public sealed class Game
         Runner.CastableSpells = () => Party.Active is { } who
             ? NonCombatCast.Castable(who.Book, CastingEnvironment.Camp, design.Spell)
             : [];
+        Runner.CastableSpellsFor = environment => Party.Active is { } who
+            ? NonCombatCast.Castable(who.Book, environment, design.Spell)
+            : [];
+        Runner.CanCreateCharacter = () => (design.Globals.Flags & 1) != 0;
 
         Runner.CastSpell = spellId =>
             CastNonCombat(spellId, Party.Active is { } who
@@ -679,6 +696,41 @@ public sealed class Game
                 : "Nothing happens.";
         };
 
+        if (startAtMenu)
+        {
+            BeginStartMenu();
+        }
+        else
+        {
+            EnsureAdventureMenu();
+        }
+    }
+
+    /// <summary>
+    /// Starts a fresh game through the real Start → party menu flow, with an empty party.
+    /// </summary>
+    /// <remarks>
+    /// The ordinary constructor keeps its historical auto-seeded party so tests that exercise
+    /// gameplay directly stay concise; the player-facing application uses this factory.
+    /// </remarks>
+    public static Game StartNew(LoadedDesign design, int width = 640, int height = 480,
+                                int levelIndex = 0) =>
+        new(design, width, height, levelIndex, startAtMenu: true);
+
+    /// <summary>Alias for <see cref="StartNew"/>.</summary>
+    public static Game NewGame(LoadedDesign design, int width = 640, int height = 480,
+                               int levelIndex = 0) =>
+        StartNew(design, width, height, levelIndex);
+
+    private void BeginStartMenu()
+    {
+        if (design.Font(design.RequestedFontHeight) is not { } font)
+        {
+            return;
+        }
+
+        EnsurePresentation(font);
+        Runner.BeginStartMenu(font, TextBox!, Anchors);
     }
 
     /// <summary>
@@ -1843,6 +1895,12 @@ public sealed class Game
     /// <summary>The event currently on screen, and its text and menu.</summary>
     public EventRunner Runner { get; } = new();
 
+    /// <summary>Whether the startup menu is showing.</summary>
+    public bool StartMenuOpen => Runner.StartMenuOpen;
+
+    /// <summary>The seven-entry exploration command bar (AREA/CAST/VIEW/ENCAMP/SEARCH/LOOK/INVENTORY).</summary>
+    public Menu AdventureMenu { get; } = new();
+
     /// <summary>The fight in progress, or null.</summary>
     /// <remarks>
     /// <para>
@@ -1869,7 +1927,8 @@ public sealed class Game
     /// The reference draws from the engine's shared Mersenne generator (<c>Globals.cpp:4925</c>);
     /// nothing here needs to match its sequence, only its range.
     /// </remarks>
-    public Func<int, int> Dice { get; set; } = sides => Random.Shared.Next(1, sides + 1);
+    public Func<int, int> Dice { get; set; } =
+        sides => sides <= 1 ? 1 : (int)Random.Shared.NextInt64(1, (long)sides + 1);
 
     /// <summary>The menu anchor points this design configures.</summary>
     public MenuAnchors Anchors { get; private set; } = MenuAnchors.Default;
@@ -1894,6 +1953,8 @@ public sealed class Game
                 config.TryGetPoint(key, out int x, out int y, consume: false) ? (x, y) : null);
         }
 
+        BuildAdventureMenu();
+
         // ITEMS_PER_PAGE, defaulting to 14 (Globals.cpp:2778). No shipped design sets it, so this
         // is the default in practice -- but it is design configuration, and was a hardcoded 8.
         Runner.PageSize = config.TryGetInts("ITEMS_PER_PAGE", out int[] perPage, count: 1,
@@ -1901,6 +1962,41 @@ public sealed class Game
                           && perPage.Length > 0 && perPage[0] > 0
             ? perPage[0]
             : EventRunner.DefaultPageSize;
+    }
+
+    private void BuildAdventureMenu()
+    {
+        if (AdventureMenu.Count > 0)
+        {
+            return;
+        }
+
+        AdventureMenu.Reset();
+        AdventureMenu.Orientation = MenuOrientation.Horizontal;
+        AdventureMenu.SetStartCoord(MenuAnchor.DefaultHorizontal, Anchors);
+        AdventureMenu.UseKeyboardShortcuts = true;
+        AdventureMenu.ShowSelection = false;
+        foreach (var (label, shortcut) in EventRunner.AdventureMenu)
+        {
+            AdventureMenu.AddItem(label, shortcut);
+        }
+    }
+
+    private void EnsureAdventureMenu()
+    {
+        if (AdventureMenu.Count > 0)
+        {
+            return;
+        }
+
+        if (design.Font(design.RequestedFontHeight) is { } font)
+        {
+            EnsurePresentation(font);
+        }
+        else
+        {
+            BuildAdventureMenu();
+        }
     }
 
     /// <summary>Handles one input event.</summary>
@@ -1920,6 +2016,11 @@ public sealed class Game
         if (Runner.IsActive)
         {
             return UpdateEvent(input);
+        }
+
+        if (TryAdventureMenuInput(input))
+        {
+            return true;
         }
 
         if (input.Kind != InputEventKind.KeyDown)
@@ -1951,6 +2052,126 @@ public sealed class Game
 
             default:
                 return false;
+        }
+    }
+
+    /// <summary>Adventure menu entries, zero-based.</summary>
+    public const int AdventureArea = 0;
+    public const int AdventureCast = 1;
+    public const int AdventureView = 2;
+    public const int AdventureEncamp = 3;
+    public const int AdventureSearch = 4;
+    public const int AdventureLook = 5;
+    public const int AdventureInventory = 6;
+
+    /// <summary>
+    /// Applies a shortcut, Return, or mouse click to the exploration command bar. Arrows are left
+    /// to the exploration movement handler.
+    /// </summary>
+    private bool TryAdventureMenuInput(InputEvent input)
+    {
+        bool menuEvent = input.Kind is InputEventKind.TextInput or InputEventKind.MouseDown
+                         || (input.Kind == InputEventKind.KeyDown
+                             && input.Key == VirtualKey.Return);
+        if (!menuEvent)
+        {
+            return false;
+        }
+
+        EnsureAdventureMenu();
+        var result = MenuInput.Handle(AdventureMenu, input);
+        if (result != MenuInputResult.Accepted)
+        {
+            return false;
+        }
+
+        int command = AdventureMenu.ActiveItem;
+        AdventureMenu.SetCurrentItem(AdventureArea);
+        RunAdventureCommand(command);
+        return true;
+    }
+
+    private void RunAdventureCommand(int command)
+    {
+        switch (command)
+        {
+            case AdventureArea:
+                Message = "[AREA view is not implemented]";
+                break;
+
+            case AdventureCast:
+                OpenAdventureScreen(Runner.OpenAdventureCast);
+                break;
+
+            case AdventureView:
+                OpenAdventureScreen(Runner.OpenAdventureView);
+                break;
+
+            case AdventureEncamp:
+                OpenAdventureScreen(Runner.OpenAdventureCamp);
+                break;
+
+            case AdventureSearch:
+                Party.Searching = !Party.Searching;
+                Message = Party.Searching ? "Searching." : "Not searching.";
+                break;
+
+            case AdventureLook:
+                LookAround();
+                break;
+
+            case AdventureInventory:
+                OpenAdventureScreen(Runner.OpenAdventureInventory);
+                break;
+        }
+    }
+
+    private void OpenAdventureScreen(
+        Func<BitmapFont, TextBoxMetrics, MenuAnchors, EventStep> open)
+    {
+        if (design.Font(design.RequestedFontHeight) is not { } font)
+        {
+            Message = "[text is unavailable without a font]";
+            return;
+        }
+
+        EnsurePresentation(font);
+        open(font, TextBox!, Anchors);
+        Message = Runner.Unimplemented ?? string.Empty;
+    }
+
+    private void LookAround()
+    {
+        Party.Looking = true;
+        try
+        {
+            bool overland = design.Globals.Levels?.Levels.TryGetValue((uint)LevelIndex,
+                                                                     out var stats) == true
+                            && stats.Overland != 0;
+            int minutes = overland
+                ? design.Globals.WildernessSearchTimeDelta
+                : design.Globals.DungeonSearchTimeDelta;
+            if (minutes > 0)
+            {
+                Minutes += minutes;
+            }
+
+            var occupant = events?.FirstAt(X, Y);
+            if (occupant is null || string.IsNullOrEmpty(occupant.Base.Text))
+            {
+                Message = Party.Count switch
+                {
+                    1 => "You look around...",
+                    2 => "Both of you look around...",
+                    _ => "The party looks around...",
+                };
+            }
+
+            TriggerEvent();
+        }
+        finally
+        {
+            Party.Looking = false;
         }
     }
 
@@ -2163,17 +2384,26 @@ public sealed class Game
             return false;
         }
 
+        // The combat ribbon is placed from the same anchors events use, including the design's
+        // separate DEFAULT_MENU_COMBAT_HORZ when it supplies one.
+        if (design.Font(design.RequestedFontHeight) is { } combatFont)
+        {
+            EnsurePresentation(combatFont);
+        }
+
         Combat = CombatSession.Begin(combat, Map, wallSets, X, Y, Facing, party,
                                      id => design.Monster(id), Dice,
                                      name => design.Art(name, SurfaceKind.Icon), partyIcons,
                                      id => design.Spell(id),
                                      LevelOverrides(LevelIndex),
                                      GlobalAslHas("UseWallIndex"),
-                                     speed: Party.Speed);
+                                     speed: Party.Speed,
+                                     anchors: Anchors);
         Combat.ItemInfo = id => design.Item(id);
         Combat.MonsterInfo = id => design.Monster(id);
         Combat.AiScript = design.AiScript;
         Combat.SpeedChanged = speed => Party.Speed = speed;
+        Combat.StartFirstTurn();
         Message = "Combat!";
         return true;
     }
@@ -3068,6 +3298,13 @@ public sealed class Game
         var currentEvent = Runner.Current;
         var step = Runner.Handle(input);
 
+        if (Runner.StartAdventureRequested)
+        {
+            Runner.Cancel();
+            StartAdventure();
+            return true;
+        }
+
         if (step.Kind == EventStepKind.Running)
         {
             // A menu entry this port has not built reports itself rather than doing nothing.
@@ -3085,6 +3322,13 @@ public sealed class Game
 
         Apply(step);
         return true;
+    }
+
+    private void StartAdventure()
+    {
+        Message = string.Empty;
+        EnsureAdventureMenu();
+        AdventureMenu.SetCurrentItem(AdventureArea);
     }
 
     /// <summary>Acts on a finished event's outcome.</summary>
@@ -3387,6 +3631,15 @@ public sealed class Game
         }
 
         DrawMessageBox(config, font);
+
+        if (Combat is not null)
+        {
+            MenuRenderer.Draw(screen, Combat.Menu, font);
+        }
+        else if (!Runner.IsActive)
+        {
+            MenuRenderer.Draw(screen, AdventureMenu, font);
+        }
     }
 
     /// <summary>

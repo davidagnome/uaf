@@ -257,12 +257,19 @@ public static class CreationChoices
         new("6", "CHAOTIC GOOD"), new("7", "CHAOTIC NEUTRAL"), new("8", "CHAOTIC EVIL"),
     ];
 
-    /// <summary>Every race the design defines, by name.</summary>
+    /// <summary>Every playable race the design defines, by name.</summary>
+    /// <remarks>
+    /// <c>$$Help</c> is the editor's help placeholder, not a playable race; the reference skips
+    /// it by name (<c>RunEvent.cpp:3303</c>).
+    /// </remarks>
     public static List<CreationChoice> Races(IReadOnlyDictionary<string, RaceRecord>? races) =>
         races is null
             ? []
-            : [.. races.OrderBy(r => r.Key, StringComparer.OrdinalIgnoreCase)
-                       .Select(r => new CreationChoice(r.Key, r.Value.Name))];
+            : [.. races
+                .Where(r => !string.Equals(r.Value.Name, "$$Help", StringComparison.OrdinalIgnoreCase)
+                            && !string.Equals(r.Key, "$$Help", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(r => r.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(r => new CreationChoice(r.Key, r.Value.Name))];
 
     /// <summary>
     /// The classes a race may take (<c>CLASS_DATA::IsRaceAllowed</c>, <c>class.cpp:7913</c>).
@@ -315,6 +322,12 @@ public static class CreationChoices
 
         foreach (var (id, record) in classes.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase))
         {
+            if (string.Equals(record.Name, "$$Help", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(id, "$$Help", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             if (IsRaceAllowed(record, raceId, allowed, baseclasses)
                 && (isAllowed is null || isAllowed(record)))
             {
